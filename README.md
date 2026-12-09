@@ -2,9 +2,6 @@
 
 A PyTorch CNN classifier and Flask web application for classifying brain MRI scans into four categories: **Glioma**, **Meningioma**, **Pituitary**, and **No Tumor**.
 
-> [!WARNING]
-> **Educational & Research Use Only — Not for Clinical Diagnosis.**  
-> As documented in [evaluation/REAL_WORLD_TEST_REPORT.md](evaluation/REAL_WORLD_TEST_REPORT.md), the baseline model was trained on a single curated Kaggle dataset without augmentation or patient-level splitting and does **not** generalize reliably to external hospital scans, screenshots, or out-of-distribution inputs.
 
 ---
 
