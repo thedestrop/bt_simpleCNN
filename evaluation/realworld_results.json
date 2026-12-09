@@ -1,0 +1,403 @@
+{
+  "classes": [
+    "glioma",
+    "meningioma",
+    "notumor",
+    "pituitary"
+  ],
+  "leakage": {
+    "n_images": 7153,
+    "exact_dup_files": 740,
+    "near_dup_threshold": 6,
+    "near_dup_pairs": 53551,
+    "near_dup_clusters": 499,
+    "images_in_near_dup_clusters": 5886,
+    "mixed_class_clusters": 23,
+    "avg_leak_probability_under_random_split": 80.5
+  },
+  "whatsapp_images": [
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.18.19 AM.jpeg",
+      "size": [
+        512,
+        512
+      ],
+      "nearest_dataset": "glioma/gl-1546.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "glioma",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 100.0,
+        "meningioma": 0.0,
+        "notumor": 0.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "glioma",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.18.20 AM (1).jpeg",
+      "size": [
+        512,
+        512
+      ],
+      "nearest_dataset": "pituitary/pi-0993.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "pituitary",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 0.0,
+        "notumor": 0.0,
+        "pituitary": 100.0
+      },
+      "centre_crop_prediction": "pituitary",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.18.20 AM (2).jpeg",
+      "size": [
+        236,
+        260
+      ],
+      "nearest_dataset": "notumor/no-0365.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "notumor",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 0.0,
+        "notumor": 100.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "notumor",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.18.20 AM.jpeg",
+      "size": [
+        512,
+        512
+      ],
+      "nearest_dataset": "meningioma/me-0576.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "meningioma",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 100.0,
+        "notumor": 0.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "meningioma",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.02.56 AM (1).jpeg",
+      "size": [
+        278,
+        306
+      ],
+      "nearest_dataset": "meningioma/me-0054.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "notumor",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 0.0,
+        "notumor": 100.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "pituitary",
+      "centre_crop_confidence": 86.8
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.02.56 AM.jpeg",
+      "size": [
+        512,
+        512
+      ],
+      "nearest_dataset": "glioma/gl-0228.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "glioma",
+      "confidence": 99.5,
+      "probs": {
+        "glioma": 99.5,
+        "meningioma": 0.5,
+        "notumor": 0.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "glioma",
+      "centre_crop_confidence": 99.5
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.02.57 AM (1).jpeg",
+      "size": [
+        504,
+        540
+      ],
+      "nearest_dataset": "notumor/no-0346.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "notumor",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 0.0,
+        "notumor": 100.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "notumor",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 1.02.57 AM.jpeg",
+      "size": [
+        512,
+        512
+      ],
+      "nearest_dataset": "pituitary/pi-1108.jpg",
+      "nearest_hamming": 0,
+      "exact_in_dataset": true,
+      "prediction": "pituitary",
+      "confidence": 99.9,
+      "probs": {
+        "glioma": 0.1,
+        "meningioma": 0.0,
+        "notumor": 0.0,
+        "pituitary": 99.9
+      },
+      "centre_crop_prediction": "pituitary",
+      "centre_crop_confidence": 99.9
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 12.55.32 AM.jpeg",
+      "size": [
+        610,
+        1356
+      ],
+      "nearest_dataset": "glioma/gl-0146.jpg",
+      "nearest_hamming": 10,
+      "exact_in_dataset": false,
+      "prediction": "notumor",
+      "confidence": 96.7,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 3.3,
+        "notumor": 96.7,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "notumor",
+      "centre_crop_confidence": 100.0
+    },
+    {
+      "file": "WhatsApp Image 2026-09-29 at 12.56.13 AM.jpeg",
+      "size": [
+        801,
+        1100
+      ],
+      "nearest_dataset": "pituitary/pi-0044.jpg",
+      "nearest_hamming": 8,
+      "exact_in_dataset": false,
+      "prediction": "notumor",
+      "confidence": 100.0,
+      "probs": {
+        "glioma": 0.0,
+        "meningioma": 0.0,
+        "notumor": 100.0,
+        "pituitary": 0.0
+      },
+      "centre_crop_prediction": "notumor",
+      "centre_crop_confidence": 98.5
+    }
+  ],
+  "negative_controls": {
+    "blank black": {
+      "prediction": "notumor",
+      "confidence": 99.1
+    },
+    "blank white": {
+      "prediction": "notumor",
+      "confidence": 100.0
+    },
+    "mid grey": {
+      "prediction": "notumor",
+      "confidence": 95.3
+    },
+    "random noise": {
+      "prediction": "notumor",
+      "confidence": 94.1
+    },
+    "chessboard": {
+      "prediction": "notumor",
+      "confidence": 100.0
+    },
+    "ordinary photo #0": {
+      "prediction": "notumor",
+      "confidence": 100.0
+    },
+    "ordinary photo #1": {
+      "prediction": "notumor",
+      "confidence": 100.0
+    },
+    "ordinary photo #2": {
+      "prediction": "notumor",
+      "confidence": 100.0
+    },
+    "ordinary photo #3": {
+      "prediction": "pituitary",
+      "confidence": 100.0
+    }
+  },
+  "perturbations": {
+    "clean (as trained)": {
+      "accuracy": 99.75,
+      "mean_confidence": 99.4,
+      "confidence_when_wrong": 99.9,
+      "per_class": {
+        "glioma": 100.0,
+        "meningioma": 99.0,
+        "notumor": 100.0,
+        "pituitary": 100.0
+      }
+    },
+    "horizontal flip": {
+      "accuracy": 91.75,
+      "mean_confidence": 97.6,
+      "confidence_when_wrong": 89.6,
+      "per_class": {
+        "glioma": 79.0,
+        "meningioma": 89.0,
+        "notumor": 99.0,
+        "pituitary": 100.0
+      }
+    },
+    "rotate 15deg": {
+      "accuracy": 88.25,
+      "mean_confidence": 94.3,
+      "confidence_when_wrong": 84.6,
+      "per_class": {
+        "glioma": 91.0,
+        "meningioma": 81.0,
+        "notumor": 97.0,
+        "pituitary": 84.0
+      }
+    },
+    "rotate 30deg": {
+      "accuracy": 68.25,
+      "mean_confidence": 88.8,
+      "confidence_when_wrong": 79.4,
+      "per_class": {
+        "glioma": 81.0,
+        "meningioma": 48.0,
+        "notumor": 88.0,
+        "pituitary": 56.0
+      }
+    },
+    "vertical flip": {
+      "accuracy": 54.75,
+      "mean_confidence": 93.6,
+      "confidence_when_wrong": 91.4,
+      "per_class": {
+        "glioma": 47.0,
+        "meningioma": 35.0,
+        "notumor": 98.0,
+        "pituitary": 39.0
+      }
+    },
+    "darker (0.5x)": {
+      "accuracy": 43.0,
+      "mean_confidence": 92.3,
+      "confidence_when_wrong": 91.7,
+      "per_class": {
+        "glioma": 73.0,
+        "meningioma": 9.0,
+        "notumor": 89.0,
+        "pituitary": 1.0
+      }
+    },
+    "brighter+contrast": {
+      "accuracy": 43.75,
+      "mean_confidence": 95.1,
+      "confidence_when_wrong": 93.9,
+      "per_class": {
+        "glioma": 21.0,
+        "meningioma": 24.0,
+        "notumor": 99.0,
+        "pituitary": 31.0
+      }
+    },
+    "intensity inverted": {
+      "accuracy": 28.25,
+      "mean_confidence": 86.0,
+      "confidence_when_wrong": 85.3,
+      "per_class": {
+        "glioma": 0.0,
+        "meningioma": 73.0,
+        "notumor": 40.0,
+        "pituitary": 0.0
+      }
+    },
+    "gaussian noise": {
+      "accuracy": 96.75,
+      "mean_confidence": 97.4,
+      "confidence_when_wrong": 68.6,
+      "per_class": {
+        "glioma": 94.0,
+        "meningioma": 93.0,
+        "notumor": 100.0,
+        "pituitary": 100.0
+      }
+    },
+    "blurred": {
+      "accuracy": 95.5,
+      "mean_confidence": 98.0,
+      "confidence_when_wrong": 86.8,
+      "per_class": {
+        "glioma": 100.0,
+        "meningioma": 88.0,
+        "notumor": 95.0,
+        "pituitary": 99.0
+      }
+    },
+    "centre zoom (crop 65%)": {
+      "accuracy": 39.75,
+      "mean_confidence": 91.7,
+      "confidence_when_wrong": 90.6,
+      "per_class": {
+        "glioma": 5.0,
+        "meningioma": 27.0,
+        "notumor": 67.0,
+        "pituitary": 60.0
+      }
+    },
+    "low-res (48px)": {
+      "accuracy": 96.0,
+      "mean_confidence": 96.6,
+      "confidence_when_wrong": 81.5,
+      "per_class": {
+        "glioma": 100.0,
+        "meningioma": 89.0,
+        "notumor": 96.0,
+        "pituitary": 99.0
+      }
+    },
+    "jpeg quality 20": {
+      "accuracy": 99.75,
+      "mean_confidence": 99.4,
+      "confidence_when_wrong": 99.9,
+      "per_class": {
+        "glioma": 100.0,
+        "meningioma": 99.0,
+        "notumor": 100.0,
+        "pituitary": 100.0
+      }
+    }
+  }
+}

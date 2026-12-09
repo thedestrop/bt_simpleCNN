@@ -1,0 +1,73 @@
+{
+  "BraTS tumour slices (true glioma)": {
+    "n": 40,
+    "expected": "glioma",
+    "predicted": {
+      "notumor": 40
+    },
+    "correct_pct": 0.0,
+    "mean_confidence": 99.0,
+    "examples": [
+      [
+        "vol1/slice34 frac=0.005",
+        "notumor"
+      ],
+      [
+        "vol1/slice36 frac=0.008",
+        "notumor"
+      ],
+      [
+        "vol1/slice38 frac=0.010",
+        "notumor"
+      ],
+      [
+        "vol1/slice40 frac=0.011",
+        "notumor"
+      ],
+      [
+        "vol1/slice42 frac=0.016",
+        "notumor"
+      ],
+      [
+        "vol1/slice44 frac=0.019",
+        "notumor"
+      ]
+    ]
+  },
+  "BraTS tumour-free slices (true: no tumour)": {
+    "n": 32,
+    "expected": "notumor",
+    "predicted": {
+      "notumor": 25,
+      "meningioma": 7
+    },
+    "correct_pct": 78.1,
+    "mean_confidence": 95.2,
+    "examples": [
+      [
+        "vol1/slice32 frac=0.003",
+        "notumor"
+      ],
+      [
+        "vol1/slice110 frac=0.002",
+        "notumor"
+      ],
+      [
+        "vol2/slice30 frac=0.002",
+        "notumor"
+      ],
+      [
+        "vol2/slice32 frac=0.004",
+        "notumor"
+      ],
+      [
+        "vol2/slice80 frac=0.002",
+        "notumor"
+      ],
+      [
+        "vol3/slice62 frac=0.003",
+        "notumor"
+      ]
+    ]
+  }
+}
