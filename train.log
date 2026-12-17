@@ -1,0 +1,78 @@
+Using device: cpu
+Loading dataset...
+Starting training...
+Epoch 0/15
+----------
+train Loss: 0.7524 Acc: 0.6915
+val Loss: 0.4843 Acc: 0.8268
+New best accuracy (82.68%) saved to accuracy.txt
+Epoch 1/15
+----------
+train Loss: 0.4286 Acc: 0.8417
+val Loss: 0.3495 Acc: 0.8536
+New best accuracy (85.36%) saved to accuracy.txt
+Epoch 2/15
+----------
+train Loss: 0.3384 Acc: 0.8672
+val Loss: 0.3175 Acc: 0.8741
+New best accuracy (87.41%) saved to accuracy.txt
+Epoch 3/15
+----------
+train Loss: 0.2666 Acc: 0.9004
+val Loss: 0.2737 Acc: 0.9027
+New best accuracy (90.27%) saved to accuracy.txt
+Epoch 4/15
+----------
+train Loss: 0.1901 Acc: 0.9283
+val Loss: 0.2263 Acc: 0.9179
+New best accuracy (91.79%) saved to accuracy.txt
+Epoch 5/15
+----------
+train Loss: 0.1364 Acc: 0.9522
+val Loss: 0.2006 Acc: 0.9268
+New best accuracy (92.68%) saved to accuracy.txt
+Epoch 6/15
+----------
+train Loss: 0.1108 Acc: 0.9592
+val Loss: 0.2063 Acc: 0.9304
+New best accuracy (93.04%) saved to accuracy.txt
+Epoch 7/15
+----------
+train Loss: 0.0849 Acc: 0.9681
+val Loss: 0.1843 Acc: 0.9393
+New best accuracy (93.93%) saved to accuracy.txt
+Epoch 8/15
+----------
+train Loss: 0.0580 Acc: 0.9783
+val Loss: 0.2313 Acc: 0.9375
+Epoch 9/15
+----------
+train Loss: 0.0617 Acc: 0.9797
+val Loss: 0.2432 Acc: 0.9357
+Epoch 10/15
+----------
+train Loss: 0.0463 Acc: 0.9835
+val Loss: 0.2528 Acc: 0.9375
+Epoch 11/15
+----------
+train Loss: 0.0405 Acc: 0.9864
+val Loss: 0.2357 Acc: 0.9384
+Epoch 12/15
+----------
+train Loss: 0.0166 Acc: 0.9949
+val Loss: 0.2262 Acc: 0.9455
+New best accuracy (94.55%) saved to accuracy.txt
+Epoch 13/15
+----------
+train Loss: 0.0300 Acc: 0.9893
+val Loss: 0.2532 Acc: 0.9429
+Epoch 14/15
+----------
+train Loss: 0.0281 Acc: 0.9926
+val Loss: 0.2642 Acc: 0.9357
+Epoch 15/15
+----------
+train Loss: 0.0182 Acc: 0.9935
+val Loss: 0.2533 Acc: 0.9527
+New best accuracy (95.27%) saved to accuracy.txt
+Training finished. Best model saved to brain_tumor_model.pth
