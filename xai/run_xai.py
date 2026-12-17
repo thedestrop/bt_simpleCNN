@@ -98,6 +98,7 @@ def main():
     ap.add_argument("--n-sanity", type=int, default=40, help="images for randomisation check (E6)")
     ap.add_argument("--skip-brats", action="store_true")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--cpu", action="store_true", help="force CPU even if a GPU is available")
     a = ap.parse_args()
     if a.quick:
         a.n_faith, a.n_lime, a.lime_samples, a.ig_steps, a.n_pert, a.n_sanity = 12, 4, 200, 16, 16, 8
@@ -106,7 +107,9 @@ def main():
     rng = np.random.default_rng(a.seed)
     torch.set_num_threads(max(1, torch.get_num_threads()))
     t0 = time.time()
-    model = load_model(ROOT / "brain_tumor_model.pth")
+    device = torch.device("cuda:0" if torch.cuda.is_available() and not a.cpu else "cpu")
+    print(f"Using device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if device.type == "cuda" else ""))
+    model = load_model(ROOT / "brain_tumor_model.pth", device=device)
     for p in model.parameters():
         p.requires_grad_(True)
     R = {"config": vars(a)}
@@ -146,7 +149,7 @@ def main():
     loader = torch.utils.data.DataLoader(test_ds, batch_size=64, shuffle=False)
     with torch.no_grad():
         for xb, _ in loader:
-            probs.append(F.softmax(model(xb), 1))
+            probs.append(F.softmax(model(xb.to(device)), 1).cpu())
     probs = torch.cat(probs).numpy()
     y_pred = probs.argmax(1)
     conf = probs.max(1)
@@ -524,7 +527,7 @@ def brats_experiment(model, a, n_tumour=40):
     X = torch.stack([TRANSFORM(im) for _, im, _ in items])
     masks = np.stack([m for _, _, m in items])
     with torch.no_grad():
-        p = F.softmax(model(X), 1).numpy()
+        p = F.softmax(model(X.to(next(model.parameters()).device)), 1).cpu().numpy()
     pred = p.argmax(1)
     cam_pred, _ = gradcam_batched(model, X)
     cam_gl, _ = gradcam_batched(model, X, 0)  # explain the (correct) glioma class

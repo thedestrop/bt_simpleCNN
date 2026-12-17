@@ -15,6 +15,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
+
+
+def model_device(model):
+    return next(model.parameters()).device
 from scipy import ndimage
 from skimage.filters import threshold_otsu
 from skimage.measure import label as cc_label
@@ -49,12 +53,15 @@ class GradCAM:
         """x: (B,3,H,W). target: None (= predicted class), int, or LongTensor (B,).
         Returns cams (B,H,W) numpy in [0,1] and the targets used."""
         self.model.zero_grad(set_to_none=True)
+        x = x.to(model_device(self.model))
         with torch.enable_grad():
             logits = self.model(x)
             if target is None:
                 target = logits.argmax(1)
             elif isinstance(target, int):
                 target = torch.full((x.shape[0],), target, dtype=torch.long, device=x.device)
+            else:
+                target = torch.as_tensor(target, dtype=torch.long, device=x.device)
             score = logits.gather(1, target.view(-1, 1)).sum()
             score.backward()
         acts, grads = self._acts.detach(), self._grads.detach()
@@ -91,7 +98,8 @@ def gradcam_batched(model, x, target=None, batch=32, layer=None):
 def integrated_gradients(model, x, target, n_steps=50):
     from captum.attr import IntegratedGradients
     ig = IntegratedGradients(model)
-    t = torch.as_tensor(target, dtype=torch.long)
+    x = x.to(model_device(model))
+    t = torch.as_tensor(target, dtype=torch.long, device=x.device)
     attr = ig.attribute(x, baselines=torch.zeros_like(x), target=t, n_steps=n_steps,
                         internal_batch_size=50)
     return attr.sum(1).detach().cpu().numpy()  # signed per-pixel attribution (sum over RGB)
@@ -103,7 +111,8 @@ def gradient_shap(model, x, target, background, n_samples=50, seed=0):
     from captum.attr import GradientShap
     torch.manual_seed(seed)
     gs = GradientShap(model)
-    t = torch.as_tensor(target, dtype=torch.long)
+    x, background = x.to(model_device(model)), background.to(model_device(model))
+    t = torch.as_tensor(target, dtype=torch.long, device=x.device)
     out = []
     for i in range(len(x)):
         a = gs.attribute(x[i:i + 1], baselines=background, target=t[i:i + 1],
@@ -120,12 +129,12 @@ def lime_explain(model, img_chw, target, num_samples=1000, n_segments=60, seed=0
     img = img_chw.permute(1, 2, 0).cpu().numpy().astype(np.double)  # H,W,3 in [0,1]
 
     def classifier_fn(batch_hwc):
-        xb = torch.from_numpy(np.asarray(batch_hwc, dtype=np.float32)).permute(0, 3, 1, 2)
+        xb = torch.from_numpy(np.asarray(batch_hwc, dtype=np.float32)).permute(0, 3, 1, 2).to(model_device(model))
         with torch.no_grad():
             probs = []
             for i in range(0, len(xb), 100):
                 probs.append(F.softmax(model(xb[i:i + 100]), 1))
-        return torch.cat(probs).numpy()
+        return torch.cat(probs).cpu().numpy()
 
     seg_fn = SegmentationAlgorithm("slic", n_segments=n_segments, compactness=10,
                                    sigma=1, start_label=0, random_seed=seed)
@@ -207,6 +216,7 @@ def deletion_insertion(model, x, heat, target, steps=25):
     Insertion: start from a blurred image and restore pixels in order of importance;
     p(target) should rise fast -> HIGH AUC is good.
     x: (3,H,W) tensor, heat: (H,W). Returns (del_auc, ins_auc, del_curve, ins_curve)."""
+    x = x.to(model_device(model))
     H, W = heat.shape
     order = np.argsort(-heat.ravel(), kind="stable")
     n = H * W
@@ -216,7 +226,7 @@ def deletion_insertion(model, x, heat, target, steps=25):
     for k in ks:
         m = np.zeros(n, dtype=np.float32)
         m[order[:k]] = 1
-        m = torch.from_numpy(m.reshape(1, H, W))
+        m = torch.from_numpy(m.reshape(1, H, W)).to(x.device)
         dels.append(x * (1 - m))
         ins.append(blurred * (1 - m) + x * m)
     batch = torch.stack(dels + ins)
