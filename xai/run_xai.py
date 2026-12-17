@@ -395,7 +395,7 @@ def main():
         he = [energy_in(cam_p[k], head_mask(Xp[k])) for k in range(len(X))]
         e5[pname] = dict(accuracy=r(acc), prediction_changed=r(flip_rate), cam_corr_mean=r(np.nanmean(corr)),
                          head_energy=r(np.nanmean(he)))
-        rows += f"{pname} & {acc*100:.1f} & {flip_rate*100:.1f} & {np.nanmean(corr):.2f} & {np.nanmean(he)*100:.1f} \\\\\n"
+        rows += f"{pname.replace('%', chr(92) + '%')} & {acc*100:.1f} & {flip_rate*100:.1f} & {np.nanmean(corr):.2f} & {np.nanmean(he)*100:.1f} \\\\\n"
         examples[pname] = (Xp, cam_p, pred_p)
     R["E5"] = e5
     write_tex("tab_perturbation", rows)
