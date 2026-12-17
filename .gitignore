@@ -1,0 +1,26 @@
+# Python / env
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Data and weights (too large for Git; see README)
+data_raw/
+brain-tumor-mri-dataset/
+brain-tumor-mri-dataset-test/
+external_brats/
+*.pth
+uploads/
+
+# LaTeX build artefacts
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.lof
+paper/*.lot
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
