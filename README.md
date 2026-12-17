@@ -65,7 +65,7 @@ pip install -r requirements.txt
 ### 2. Prepare the Dataset
 
 The MRI dataset and trained weights (`brain_tumor_model.pth`, ~81 MB) are excluded from Git due to repository size limits.
-Download the 4-class Brain Tumor MRI dataset (Nickparvar; figshare + SARTAJ + Br35H, 7,023 images) and lay it out:
+Download the 4-class Brain Tumor MRI dataset (Nickparvar; figshare + SARTAJ + Br35H; the Hugging Face mirror is the balanced 7,200-image release, 1,800 per class) and lay it out:
 
 ```bash
 hf download BJyotibrat/Masoud-Nickparvar-Brain-Tumor-MRI-Dataset --repo-type dataset --local-dir data_raw/masoud

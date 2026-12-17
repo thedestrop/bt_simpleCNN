@@ -1,10 +1,28 @@
 \chapter{Conclusion}\label{ch:conclusion}
 
 \section{Limitations}
-\pending{Limitations, written from the results.}
+\begin{itemize}
+  \item \textbf{Dataset and evaluation.} The dataset provides no patient identifiers, contains several slices per patient and includes duplicates. We found a byte-identical pair even inside the sealed test split. The 89.56\% test accuracy is therefore still an optimistic estimate of performance on new patients. The external evaluation uses only 40 BraTS glioma slices of a single sequence (FLAIR), so it measures one kind of domain shift.
+  \item \textbf{Model.} SimpleCNN is a small network trained from scratch without augmentation or intensity normalisation. The XAI analysis shows that it learned shortcuts; explaining a model does not by itself correct it.
+  \item \textbf{Grad-CAM resolution.} Grad-CAM is computed at the $37\times37$ resolution of the last convolutional layer and gives region-level, not pixel-level, explanations, which is reflected in its weak deletion score.
+  \item \textbf{Dependence of evaluation metrics on design choices.} Deletion and insertion scores depend on the replacement value (black) and on distribution shift~\cite{hooker2019benchmark}, and the head mask is a simple Otsu-based approximation that includes the skull. Localisation against expert masks was possible only for the external BraTS slices, because the Kaggle dataset has no masks.
+  \item \textbf{Method limitations.} Integrated Gradients and GradientSHAP partly reflect image structure rather than the learned weights (sanity check), and LIME depends on the superpixel segmentation and random sampling. It was evaluated on 40 images because of its cost.
+  \item \textbf{No clinical validation.} No radiologist assessed the explanations. Saliency maps can be over-interpreted~\cite{ghassemi2021false}; the system is an educational prototype and must not be used for diagnosis.
+\end{itemize}
 
 \section{Conclusion}
-\pending{Conclusion, written from the results.}
+This project incorporated Explainable Artificial Intelligence into an existing CNN-based brain tumour MRI classifier without changing its architecture. Grad-CAM was integrated as the primary, CNN-specific technique and is now returned with every prediction of the web application. Integrated Gradients, GradientSHAP and LIME provide complementary gradient-path, Shapley-value and model-agnostic views. Rather than presenting a few hand-picked heatmaps, we evaluated the explanations quantitatively: faithfulness by deletion and insertion, location of the evidence on the anatomy, localisation against expert BraTS tumour masks, stability under perturbations, and model sensitivity by parameter randomisation.
 
-\section{Future Scope}
-\pending{Future scope.}
+The classifier achieves 89.56\% accuracy on the sealed test split, but the explanations show that this figure hides a mixture of correct and spurious reasoning. On correctly classified slices the methods highlight genuine pathology such as the enhancing glioma rim, the extra-axial meningioma and the normal ventricles. At the same time a large share of the evidence lies on image borders, padding, skull and neck, glioma explanations are no better than chance at staying on the head, and a crop that removes the periphery collapses accuracy to 35.5\%. The external BraTS experiment shows the most important result: the model misses every glioma, and Grad-CAM shows that the ``no tumour'' decision is driven by the background while the network's glioma features do lie on the tumour, at 6.3 times the chance level. The comparison of methods shows that no single explanation suffices. Grad-CAM is class-discriminative and passes the sanity check but is coarse; the pixel-level methods are faithful but partly insensitive to the model.
+
+In summary, XAI made the model transparent, and that transparency shows the model is not yet trustworthy. It identifies concrete reasons for its failures and concrete remedies, which is the purpose of explainability in medical AI.
+
+\section{Future Scope}\label{sec:future}
+\begin{itemize}
+  \item \textbf{XAI-guided retraining.} Remove the shortcuts that the explanations exposed: crop each slice to the head or brain, skull-strip, normalise intensity, and use flip, rotation, brightness, contrast and crop augmentation. Then repeat the head-energy and BraTS localisation tests to confirm that the evidence moves onto the anatomy.
+  \item \textbf{Better data protocol.} Use a patient-level split with deduplication (e.g.\ the original figshare release with patient IDs), report sensitivity for every class, and validate on multi-sequence external data (T1ce, T2, FLAIR from BraTS and other institutions).
+  \item \textbf{Stronger backbones.} Use transfer learning from pretrained ResNet~\cite{he2016resnet} or VGG~\cite{simonyan2015vgg} networks, and compare their explanations with SimpleCNN's using the same evaluation protocol.
+  \item \textbf{Improved explanations.} Apply Grad-CAM++~\cite{chattopadhay2018gradcampp} and SmoothGrad~\cite{smilkov2017smoothgrad}, run ROAR-style retraining evaluation~\cite{hooker2019benchmark}, and use attribution priors~\cite{erion2021expected} that penalise evidence outside the brain during training.
+  \item \textbf{Safer deployment.} Add input validation and out-of-distribution rejection, calibrated confidence~\cite{guo2017calibration}, and an automatic warning in the web app when the Grad-CAM energy lies mostly outside the head.
+  \item \textbf{Clinical assessment.} Have radiologists rate the explanations so that the quantitative metrics can be related to human judgement.
+\end{itemize}
