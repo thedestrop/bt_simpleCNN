@@ -1,6 +1,6 @@
 # NeuroDetect AI — Brain Tumor MRI Classification
 
-A PyTorch CNN classifier and Flask web application for classifying brain MRI scans into four categories: **Glioma**, **Meningioma**, **Pituitary**, and **No Tumor**.
+A PyTorch CNN classifier and Flask web application for classifying brain MRI scans into four categories: **Glioma**, **Meningioma**, **Pituitary**, and **No Tumor**, now with **Explainable AI (XAI)**: every prediction is explained with **Grad-CAM**, and the model is audited with **Integrated Gradients**, **GradientSHAP** and **LIME**.
 
 
 ---
@@ -9,8 +9,16 @@ A PyTorch CNN classifier and Flask web application for classifying brain MRI sca
 
 ```text
 .
-├── app.py                        # Flask web server & /predict API endpoint
-├── train_model.py                # SimpleCNN training script (80/20 random split)
+├── app.py                        # Flask web server; /predict returns prediction + Grad-CAM heatmap
+├── model_def.py                  # Shared SimpleCNN definition and preprocessing
+├── train_model.py                # SimpleCNN training script (seeded 80/20 split, saves training_history.json)
+├── scripts/prepare_dataset.py    # Lays out the Kaggle Training/Testing splits
+├── xai/
+│   ├── core.py                   # Grad-CAM, Integrated Gradients, GradientSHAP, LIME + evaluation metrics
+│   └── run_xai.py                # Runs all XAI experiments -> xai_outputs/ and paper/figures, paper/generated
+├── xai_outputs/                  # XAI figures (PNG) and xai_results.json from the latest run
+├── notebooks/XAI_Brain_Tumor_MRI.ipynb  # Interactive XAI walkthrough
+├── paper/                        # LaTeX project report (main.tex; group details in details.tex)
 ├── class_indices.json            # Class label index mapping
 ├── accuracy.txt                  # Best validation accuracy recorded by train_model.py
 ├── requirements.txt              # Python dependencies
@@ -56,19 +64,16 @@ pip install -r requirements.txt
 
 ### 2. Prepare the Dataset
 
-The MRI dataset (`brain-tumor-mri-dataset/`, 7,153 images, ~154 MB) and trained weights (`brain_tumor_model.pth`, ~81 MB) are excluded from Git due to repository size limits.
+The MRI dataset and trained weights (`brain_tumor_model.pth`, ~81 MB) are excluded from Git due to repository size limits.
+Download the 4-class Brain Tumor MRI dataset (Nickparvar; figshare + SARTAJ + Br35H, 7,023 images) and lay it out:
 
-Place the 4-class dataset folder in the project root with this structure:
-
-```text
-brain-tumor-mri-dataset/
-├── glioma/
-├── meningioma/
-├── notumor/
-└── pituitary/
+```bash
+hf download BJyotibrat/Masoud-Nickparvar-Brain-Tumor-MRI-Dataset --repo-type dataset --local-dir data_raw/masoud
+python scripts/prepare_dataset.py
 ```
 
-*(Compatible with the 4-class Kaggle Brain Tumor MRI Dataset combining figshare, SARTAJ, and Br35H slices.)*
+This creates `brain-tumor-mri-dataset/<class>/` (official Training split, used for the 80/20 train/validation split)
+and `brain-tumor-mri-dataset-test/<class>/` (official Testing split, **sealed**: used only for test metrics and XAI).
 
 ### 3. Train the Model
 
@@ -76,10 +81,11 @@ brain-tumor-mri-dataset/
 python train_model.py
 ```
 
-This trains `SimpleCNN` for 16 epochs using an 80/20 split and saves:
+This trains `SimpleCNN` for 16 epochs using a seeded 80/20 split and saves:
 - `brain_tumor_model.pth`
 - `class_indices.json`
-- `accuracy.txt`
+- `accuracy.txt` (best validation accuracy)
+- `training_history.json`
 
 ### 4. Run the Web Application
 
@@ -88,12 +94,46 @@ python app.py
 ```
 
 Open `http://127.0.0.1:5000` in your browser to access the web interface (`/` and `/prediction`).
+The prediction page shows the predicted class, the probability of every class and a **Grad-CAM heatmap** of the regions that drove the decision.
 
 ---
 
-## Evaluation & Generalization Findings
+## Explainable AI (XAI)
 
-An independent audit in [`evaluation/REAL_WORLD_TEST_REPORT.md`](evaluation/REAL_WORLD_TEST_REPORT.md) tested whether the headline `96.93%` validation accuracy reflects real-world performance:
+| Technique | Role |
+|---|---|
+| **Grad-CAM** (primary) | Class-discriminative heatmap from the last convolutional layer; served with every prediction |
+| **Integrated Gradients** | Pixel attributions along the path from a black baseline (completeness axiom) |
+| **GradientSHAP** | Expected-gradients approximation of SHAP values against real training scans |
+| **LIME** | Model-agnostic superpixel surrogate explanation |
+
+Run the full study (about 15-30 min on CPU):
+
+```bash
+python -m xai.run_xai            # add --quick for a fast smoke test
+```
+
+It evaluates the model on the sealed test split and measures the explanations:
+- deletion/insertion **faithfulness** against a random baseline
+- **head-region energy**, to check whether the evidence lies on the anatomy or the background
+- **localisation** against expert tumour masks on external BraTS 2020 slices
+- **stability** under flip, brightness, contrast and crop perturbations
+- the **parameter-randomisation sanity check**
+
+Figures go to `xai_outputs/figures/` and numbers to `xai_outputs/xai_results.json`. The LaTeX tables and figures for the report go to `paper/generated/` and `paper/figures/`.
+The notebook `notebooks/XAI_Brain_Tumor_MRI.ipynb` walks through the methods interactively.
+
+### Build the report
+
+```bash
+cd paper && latexmk -pdf main.tex
+```
+
+---
+
+## Earlier Evaluation & Generalization Findings
+
+An earlier audit of the original model (trained on a 7,153-image copy of the dataset) in [`evaluation/REAL_WORLD_TEST_REPORT.md`](evaluation/REAL_WORLD_TEST_REPORT.md) tested whether the headline `96.93%` validation accuracy reflects real-world performance:
 
 - **Dataset leakage**: 740 exact duplicate files and 2,047 perceptually identical images (dHash distance 0) exist in `brain-tumor-mri-dataset/`. Under duplicate-aware group splitting (`evaluation/group_split_train.py`), validation accuracy drops to ~93.65%–93.99% (still an upper bound due to multiple slices per patient).
 - **Perturbation sensitivity**: Without data augmentation, darkening (`0.5×`) or center cropping (`65%`) drops accuracy on a 400-image sample to `43.0%` and `39.8%` respectively.
