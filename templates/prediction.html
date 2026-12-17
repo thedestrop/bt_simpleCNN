@@ -100,6 +100,19 @@
                         <span class="text-gray-500 font-medium">Model Confidence</span>
                         <span id="confidence-text" class="font-bold text-blue-600 text-base">0%</span>
                     </div>
+
+                    <!-- Explainable AI: Grad-CAM -->
+                    <div id="xai-container" class="hidden mt-6 pt-5 border-t border-gray-100 text-left">
+                        <h3 class="text-xs uppercase tracking-wider text-gray-500 font-bold mb-2 text-center">Why this prediction? (Grad-CAM)</h3>
+                        <img id="gradcam-img" class="w-full max-w-xs mx-auto rounded-lg shadow" alt="Grad-CAM heatmap">
+                        <p class="text-xs text-gray-500 mt-3 leading-relaxed">
+                            Red/yellow regions contributed most to the predicted class, blue regions least
+                            (gradient-weighted class activation map of the last convolutional layer).
+                            A heatmap that falls outside the brain or on the image border means the model is
+                            relying on non-anatomical cues, so the prediction should not be trusted.
+                        </p>
+                        <div id="prob-list" class="mt-3 text-xs text-gray-600 grid grid-cols-2 gap-1"></div>
+                    </div>
                 </div>
 
             </div>
@@ -214,6 +227,22 @@
                         confText.className = 'font-bold text-red-600 text-base';
                     }
                     
+                    // Explainability output
+                    const xai = document.getElementById('xai-container');
+                    if (data.gradcam) {
+                        document.getElementById('gradcam-img').src = data.gradcam;
+                        const probList = document.getElementById('prob-list');
+                        probList.innerHTML = '';
+                        Object.entries(data.probabilities || {}).forEach(([k, v]) => {
+                            const row = document.createElement('div');
+                            row.textContent = `${k === 'notumor' ? 'no tumor' : k}: ${v.toFixed(2)}%`;
+                            probList.appendChild(row);
+                        });
+                        xai.classList.remove('hidden');
+                    } else {
+                        xai.classList.add('hidden');
+                    }
+
                     // Show container first so animation works
                     resultContainer.classList.remove('hidden');
                     

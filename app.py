@@ -1,40 +1,15 @@
 from flask import Flask, render_template, request, jsonify
 import torch
-import torch.nn as nn
-from torchvision import transforms
 from PIL import Image
+import base64
+import io
 import os
 import json
 
+from model_def import SimpleCNN, TRANSFORM
+from xai.core import GradCAM, overlay_pil
+
 app = Flask(__name__)
-
-# Model Architecture matching train_model.py
-class SimpleCNN(nn.Module):
-    def __init__(self, num_classes):
-        super(SimpleCNN, self).__init__()
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),
-            nn.Conv2d(64, 128, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),
-        )
-        self.classifier = nn.Sequential(
-            nn.Dropout(p=0.5),
-            nn.Linear(128 * 18 * 18, 512),
-            nn.ReLU(inplace=True),
-            nn.Linear(512, num_classes),
-        )
-
-    def forward(self, x):
-        x = self.features(x)
-        x = torch.flatten(x, 1)
-        x = self.classifier(x)
-        return x
 
 MODEL_PATH = 'brain_tumor_model.pth'
 model = None
@@ -63,11 +38,21 @@ if not os.path.exists(UPLOAD_FOLDER):
     os.makedirs(UPLOAD_FOLDER)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
-# Image preprocessing
-transform = transforms.Compose([
-    transforms.Resize((150, 150)),
-    transforms.ToTensor(),
-])
+# Image preprocessing (shared with train_model.py)
+transform = TRANSFORM
+
+
+def gradcam_overlay_b64(img, img_tensor, class_idx):
+    """XAI: Grad-CAM heatmap for the predicted class, overlaid on the scan (PNG data URL)."""
+    cam_engine = GradCAM(model)
+    try:
+        cam, _ = cam_engine(img_tensor, torch.tensor([class_idx], device=img_tensor.device))
+    finally:
+        cam_engine.remove()
+    out = overlay_pil(img, cam[0], size=(300, 300))
+    buf = io.BytesIO()
+    out.save(buf, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
 
 @app.route('/')
 def index():
@@ -120,9 +105,15 @@ def predict():
             else:
                 predicted_class_display = predicted_class.capitalize() + ' Tumor'
                 
+            # Explainability: where in the image did the CNN look for this decision?
+            heatmap = gradcam_overlay_b64(img, img_tensor, predicted_class_idx)
+            all_probs = {labels[i]: round(float(p) * 100, 2) for i, p in enumerate(probabilities[0].tolist())}
+
             return jsonify({
                 'prediction': predicted_class_display,
-                'confidence': f"{confidence_val:.2f}%"
+                'confidence': f"{confidence_val:.2f}%",
+                'probabilities': all_probs,
+                'gradcam': heatmap
             })
         except Exception as e:
             return jsonify({'error': str(e)}), 500
