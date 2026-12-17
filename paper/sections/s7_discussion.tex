@@ -1,0 +1,44 @@
+\section{Discussion}
+
+\subsection{Comparison with Typical Approaches}
+Published four-class brain tumor classifiers routinely report 95--99\% accuracy on these Kaggle-derived datasets, often with ImageNet backbones such as VGG or ResNet~\cite{simonyan2015vgg,he2016resnet,ker2018deep}. SimpleCNN's 96.93\% on a random split sits inside that window, which is notable for a small network trained from scratch. The comparison is weak, however: many such studies use random image-level splits of the same duplicated data and inherit the same optimism. With a sealed test split our retrained model scores 89.56\%, and our duplicate-aware 93.65--93.99\% is a more honest validation benchmark. Very few of these studies show what their networks look at; Windisch et al.\ found, as we do, that Grad-CAM reveals evidence outside the tumor~\cite{windisch2020implementation}.
+
+\subsection{Interpreting the Results: Which Features Drive the Predictions?}
+The accuracy results tell a clear story. Removing duplicates costs about three points, brightness or framing changes cost more than half, and a different MRI sequence from another source wipes performance out. The XAI study explains this by identifying the input features that actually influence the predictions:
+\begin{enumerate}
+  \item \textbf{Genuine pathological and anatomical cues:} the enhancing rim of gliomas, the bright extra-axial mass of meningiomas and the symmetric ventricles of normal brains. All four techniques highlight them on correct predictions, and on external BraTS slices the glioma-class Grad-CAM concentrates on the expert-annotated tumor at 6.3 times chance.
+  \item \textbf{Non-anatomical shortcut cues:} black padding columns at the image sides, the skull and scalp outline, the neck, image frames, slice orientation and global brightness. They carry a large share of the evidence (22.2\% of slices peak outside the head, and glioma evidence is at chance on the head), they dominate the ``no tumor'' decision, and removing them by cropping collapses accuracy to 35.5\%.
+\end{enumerate}
+In short, the model learned to solve its home dataset partly through the way that dataset was assembled, rather than learning only what a glioma looks like. This finding was invisible to every accuracy metric and became visible only through XAI.
+
+\subsection{Challenges Encountered}
+\begin{itemize}
+  \item \textbf{Version control limits:} the dataset and weights are too large for Git, which complicates exact reproduction; we added a dataset preparation script and fixed the random seed.
+  \item \textbf{Missing patient IDs:} without patient identifiers a patient-level split was impossible.
+  \item \textbf{Mixed image formats:} varied encodings forced conversion of every scan to RGB.
+  \item \textbf{No test set in the original run:} the original validation data had to both select and report the model; the retrained model fixes this with a sealed test split.
+  \item \textbf{Choosing and trusting XAI methods:} different methods disagreed. Grad-CAM was coarse, IG partly reflected the image itself, and LIME was slow (about 1,000 model calls per explanation). Quantitative checks were needed to decide how far each map could be trusted.
+  \item \textbf{Recalibrating expectations:} reconciling the internal scores with the external result and with the explanations forced us to rethink what a 96.93\% headline means.
+\end{itemize}
+
+\subsection{Limitations}
+\begin{itemize}
+  \item \textbf{Bare-bones training:} a shallow architecture trained from scratch without augmentation, normalization, class weighting or a learning-rate schedule; the explanations diagnose its shortcuts but do not remove them.
+  \item \textbf{Data:} no patient IDs, several slices per patient, and duplicates, including a byte-identical pair inside the public test split. The 89.56\% test accuracy is therefore still optimistic.
+  \item \textbf{Two model versions:} the leakage and robustness audit was run on the original model and its 7,153-image folder, while the XAI study used a retrained model on the public 7,200-image release. Their trends agree (e.g.\ 0\% BraTS sensitivity in both), but the numbers are not directly interchangeable.
+  \item \textbf{Narrow external test:} 40 BraTS glioma slices of a single sequence (FLAIR), with no external meningioma or pituitary data.
+  \item \textbf{Limits of the XAI methods:} Grad-CAM has the $37\times37$ resolution of its target layer; IG and GradientSHAP partly reflect image structure rather than the learned weights; LIME depends on segmentation and sampling and was evaluated on 40 images. Deletion/insertion scores depend on the fill value and on distribution shift~\cite{hooker2019benchmark}, and the head mask is a simple Otsu approximation that includes the skull.
+  \item \textbf{No clinical validation:} no radiologist assessed the explanations, and saliency maps are easy to over-interpret~\cite{ghassemi2021false}. The system is not ready for medical use.
+\end{itemize}
+
+\subsection{Ethical and Safety Considerations}
+Missing a real tumor delays critical care, while a false alarm causes stress and unnecessary procedures. Because the app gives high confidence even to nonsense inputs, a user could be falsely reassured or alarmed. The Grad-CAM panel improves transparency, since a heatmap on the background signals an untrustworthy answer, but explanations can also create unjustified trust if over-read. The interface therefore states that it is an educational prototype and that a qualified radiologist must review every scan. Any clinical version would require ethics approval, privacy safeguards and regulatory clearance.
+
+\subsection{Lessons Learned}
+\begin{itemize}
+  \item \textbf{Evaluation design matters as much as model design.} The same network scored anywhere from 96.93\% down to 0\%, depending on how it was tested.
+  \item \textbf{Accuracy is not understanding.} Only the explanations revealed that the model partly looks at borders and background, which is why it fails.
+  \item \textbf{Explanations must be tested too.} The four methods disagreed, and only faithfulness, localization and sanity checks told us which maps to believe.
+  \item \textbf{Engineering hygiene builds trust.} Seeding splits, sealing a test set, saving logs and generating report tables directly from the outputs make the work reproducible.
+  \item \textbf{Negative results are worth sharing.} The 0\% external sensitivity, and the explanation of it, are the most informative findings of the project.
+\end{itemize}

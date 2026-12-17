@@ -1,0 +1,95 @@
+\section{Model Architecture and Training}
+
+\subsection{SimpleCNN Architecture}
+SimpleCNN has two parts: a convolutional feature extractor and a fully connected classifier. The feature extractor stacks three repeating blocks. In each, a $3\times3$ convolution with padding 1 keeps the spatial size, followed by a ReLU and a $2\times2$ max pooling (stride 2) that halves height and width. Filter counts grow from 32 to 64 to 128, so early layers catch edges and intensity changes and deeper layers combine them into broader structures. From a $150\times150$ input the spatial size shrinks to $75\times75$ (block 1), $37\times37$ (block 2) and $18\times18$ (block 3, pooling rounds down), leaving a $128\times18\times18$ map that flattens to 41,472 values (Figure~\ref{fig:arch}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{lab_architecture.png}
+\caption{SimpleCNN architecture and tensor shapes (input $3\times150\times150$). Grad-CAM reads the $128\times37\times37$ output of the third convolution block, before its pooling layer.}
+\label{fig:arch}
+\end{figure}
+
+The classifier applies dropout with $p=0.5$, a linear layer from 41,472 values to 512 units, a ReLU and a final linear layer with 4 logits. Dropout randomly zeroes half the activations during training, which discourages co-adaptation and regularizes the network~\cite{srivastava2014dropout}; in evaluation mode it is switched off. The network outputs raw logits: the cross-entropy loss applies the softmax during training, and the web app applies it explicitly at inference.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|c|c|r|}
+\hline
+\headrow \hcell{Layer} & \hcell{Output shape} & \hcell{Type} & \hcell{Parameters} \\ \hline
+Input & $3\times150\times150$ & -- & 0 \\ \hline
+Conv2d 3$\to$32, $3\times3$ + ReLU & $32\times150\times150$ & Conv & 896 \\ \hline
+MaxPool $2\times2$ & $32\times75\times75$ & Pool & 0 \\ \hline
+Conv2d 32$\to$64, $3\times3$ + ReLU & $64\times75\times75$ & Conv & 18,496 \\ \hline
+MaxPool $2\times2$ & $64\times37\times37$ & Pool & 0 \\ \hline
+Conv2d 64$\to$128, $3\times3$ + ReLU$^\star$ & $128\times37\times37$ & Conv & 73,856 \\ \hline
+MaxPool $2\times2$ & $128\times18\times18$ & Pool & 0 \\ \hline
+Flatten & 41,472 & Reshape & 0 \\ \hline
+Dropout ($p=0.5$) & 41,472 & Regularizer & 0 \\ \hline
+Linear 41,472$\to$512 + ReLU & 512 & Dense & 21,234,176 \\ \hline
+Linear 512$\to$4 & 4 & Dense (logits) & 2,052 \\ \hline
+\multicolumn{3}{|l|}{\textbf{Total trainable parameters}} & \textbf{21,329,476} \\ \hline
+\end{tabular}
+\caption{SimpleCNN layer-by-layer configuration with parameter counts ($^\star$ Grad-CAM target layer).}\label{tab:arch}
+\end{table}
+
+\subsection{Parameter Count and Model Size}
+The model holds 21,329,476 trainable parameters, and almost none of them are in the convolutional layers. The three convolution blocks together account for 93,248 parameters (0.44\%), while the first fully connected layer alone holds 21,234,176 (99.55\%), because it wires 41,472 flattened features to 512 neurons (Figure~\ref{fig:params}). Stored as 32-bit floats the weights take about 81 MiB, matching the checkpoint size. This lopsided design invites the model to memorize \emph{position-specific} pixel patterns: a single dense weight can tie a class to whatever appears at one fixed location, for example a padded image border. The XAI study in Section~\ref{sec:xai-results} confirms that this happens.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{lab_param_distribution.png}
+\caption{Distribution of trainable parameters across layers.}
+\label{fig:params}
+\end{figure}
+
+The computational cost is modest. The three convolution layers need about 19.4, 103.7 and 100.9 million multiply--accumulates and the dense layers about 21.2 million, roughly 245 million per image in total. A prediction therefore finishes almost instantly on a CPU, a Grad-CAM explanation adds only one backward pass, and 16 epochs of training run comfortably without special hardware.
+
+\subsection{Training Configuration}
+We train with cross-entropy loss and the Adam optimizer~\cite{kingma2015adam} (learning rate 0.001, default betas, no weight decay), batch size 32, for 16 epochs, with no learning-rate schedule, early stopping or class weighting. Each epoch runs a training pass and a validation pass and logs the mean loss and accuracy of both (Table~\ref{tab:config}). The retrained model used the identical configuration plus a fixed seed.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{4.2cm}|Y|}
+\hline
+\headrow \hcell{Parameter} & \hcell{Value} \\ \hline
+Framework & PyTorch~\cite{paszke2019pytorch}; CUDA device if available, otherwise CPU \\ \hline
+Loss function & Cross-entropy (\texttt{CrossEntropyLoss}) \\ \hline
+Optimizer & Adam~\cite{kingma2015adam}, learning rate 0.001, no weight decay \\ \hline
+Batch size / epochs & 32 (training shuffled, validation not shuffled) / 16 \\ \hline
+Regularization & Dropout $p=0.5$ before the classifier \\ \hline
+Augmentation / normalization & None / none (\texttt{ToTensor} scaling only) \\ \hline
+Checkpointing & Best validation accuracy saved to \texttt{brain\_tumor\_model.pth} \\ \hline
+Random seed & None (original model); 42 (retrained model) \\ \hline
+Best validation accuracy & 96.93\% (original model); 95.27\% at epoch 16 (retrained model) \\ \hline
+Sealed test accuracy & Not available (original); \textbf{89.56\%} (retrained model) \\ \hline
+\end{tabularx}
+\caption{SimpleCNN training configuration.}\label{tab:config}
+\end{table}
+
+\subsection{Checkpoint Selection}
+After each validation pass the script checks whether the epoch beats the best validation accuracy so far; if so, it saves the state dictionary to \texttt{brain\_tumor\_model.pth} and writes the accuracy to \texttt{accuracy.txt}. The checkpoint on disk therefore reflects the peak epoch. For the original model the same validation set was used both to select and to report the score (96.93\%). For the retrained model the selection still uses validation (95.27\%), but the reported figure comes from the sealed test split.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{training_curves}
+\caption{Training and validation loss and accuracy of the retrained SimpleCNN over 16 epochs.}
+\label{fig:curves}
+\end{figure}
+
+Figure~\ref{fig:curves} shows the retrained model's curves. The validation loss is lowest at epoch 8 (0.184) and then rises to 0.253 while the training loss keeps falling to 0.018, a sign of overfitting that the best-accuracy checkpoint rule does not prevent.
+
+\subsection{Theoretical Background of the Components Used}
+A convolution layer with $C_{in}$ input channels and $C_{out}$ filters of size $3\times3$ has $9\,C_{in}C_{out}$ weights plus $C_{out}$ biases regardless of image size; this weight sharing keeps the convolutional backbone compact. ReLU, $\max(0,x)$, adds non-linearity at almost no cost and avoids saturating gradients~\cite{krizhevsky2012imagenet}. Max pooling keeps the strongest response of each $2\times2$ patch, trading positional detail for some translation tolerance. For one sample the cross-entropy loss is the negative log-probability the softmax gives to the true class. Because it punishes confident mistakes steeply, the model learns to make sharp, high-confidence predictions, which partly explains its overconfidence on unfamiliar inputs~\cite{guo2017calibration}. Adam combines momentum with per-parameter adaptive steps~\cite{kingma2015adam}. Dropout can be viewed as training an ensemble of thinned sub-networks whose average the full network approximates at test time~\cite{srivastava2014dropout}.
+
+Grad-CAM relies directly on these components. The last convolution block's ReLU feature maps $A^k$ keep a $37\times37$ spatial layout, and back-propagation through the dense layers yields $\partial y^c/\partial A^k$. Averaging these gradients spatially tells us how much each learned feature map supports class $c$, and the weighted sum shows \emph{where} those features fired.
+
+\subsection{Expected Failure Modes of the Design}
+Looking at the architecture before any test pointed to three predictable weak spots, and the evaluation and the XAI study confirmed all of them:
+\begin{itemize}
+  \item \textbf{Fragile feature tuning:} without normalization or augmentation, the filters lock onto the brightness levels and framing of the training scans.
+  \item \textbf{Spatial memorization:} over 21 million weights in one dense layer can memorize position-specific patterns, so a shift or crop activates a different set of neurons. Grad-CAM later shows evidence concentrated on image borders.
+  \item \textbf{Blind monitoring:} a random image-level split lets near-identical scans into both training and validation, so the training metrics cannot reveal either problem. Only explanations and external data can.
+\end{itemize}

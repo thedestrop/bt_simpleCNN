@@ -1,0 +1,304 @@
+\section{Evaluation and Results}\label{sec:audit}
+
+Our evaluation has two parts. The first is the \textbf{reliability audit of the original model} (Sections~\ref{sec:metrics}--\ref{sec:brats-audit}):
+\begin{enumerate}
+  \item \textbf{Baseline check:} report the headline validation accuracy.
+  \item \textbf{Duplicate audit:} scan the dataset for exact and near-duplicate images.
+  \item \textbf{Leak-free re-evaluation:} re-estimate accuracy with a split that keeps duplicates together.
+  \item \textbf{Perturbation testing:} measure how sensitive predictions are to image changes.
+  \item \textbf{Out-of-distribution probes:} check the response to non-MRI inputs.
+  \item \textbf{External validation:} test the model on an independent dataset.
+\end{enumerate}
+The second part is the \textbf{XAI study of the retrained model} on the sealed test split (Sections~\ref{sec:retrained}--\ref{sec:xai-results}). It explains why the network behaves as the audit found. The audit scripts are in \texttt{evaluation/}; every XAI figure and table comes from \texttt{python -m xai.run\_xai}, and all numbers quoted are taken from its output \texttt{xai\_outputs/xai\_results.json}.
+
+\subsection{Evaluation Metrics}\label{sec:metrics}
+Accuracy, the share of correctly classified images, is the main metric because the training script logs it. In medical screening it is not enough, so we also use:
+\begin{itemize}
+  \item \textbf{Sensitivity (recall):} the share of real cases of a class that the model catches;
+  \item \textbf{Precision:} how often the model is right when it predicts a class;
+  \item \textbf{F1 score:} the harmonic mean of precision and recall;
+  \item \textbf{Specificity:} the share of healthy scans correctly labeled as no tumor.
+\end{itemize}
+For the explanations we use the XAI metrics of Section~\ref{sec:xai-eval}: deletion/insertion AUC, head-region and tumor-mask energy, the pointing game, map correlation under perturbation, and rank correlation under weight randomization.
+
+\subsection{Headline Validation Accuracy (Original Model)}\label{sec:headline}
+On the random 80/20 split, the best checkpoint of the original model reached 96.93\% validation accuracy (\texttt{accuracy.txt}), about 1,387 of 1,431 validation scans. For a four-class problem this looks impressive. The rest of this section explains why it should be treated as a ceiling rather than as real-world performance.
+
+\subsection{Dataset Leakage Audit}
+For every image the audit computes a cryptographic file hash and a perceptual difference hash (dHash)~\cite{krawetz2013kind}, which is identical or nearly identical for re-saved, re-compressed or slightly rescaled copies. Across the 7,153-image folder the audit found \textbf{740 exact duplicate files} and \textbf{2,047 perceptually identical images} (dHash distance 0), as shown in Figure~\ref{fig:dups}. Under a random split, a copy of a validation image is likely to be in the training set, so the network can be right simply because it has memorized that scan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{lab_duplicates.png}
+\caption{Exact and perceptual duplicates found in the 7,153-image dataset.}
+\label{fig:dups}
+\end{figure}
+
+\subsection{Duplicate-Aware Group Split}
+To measure the inflation, \texttt{group\_split\_train.py} clusters images by dHash and assigns whole clusters to training or validation, so that no near-copies cross the split. Retraining the same architecture with identical settings dropped validation accuracy by about three points, to 93.65--93.99\% depending on the run (Table~\ref{tab:split}, Figure~\ref{fig:split}). Even this is an upper bound, because different slices of the same patient look similar without matching in dHash, and the dataset has no patient IDs.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{4.4cm}|C{2.3cm}|C{2.6cm}|Y|}
+\hline
+\headrow \hcell{Experiment} & \hcell{Split unit} & \hcell{Validation accuracy} & \hcell{Comment} \\ \hline
+Random 80/20 image split & Image-level & 96.93\% & Headline result \\ \hline
+Duplicate-aware group split (dHash) & Cluster-level & 93.65\% -- 93.99\% & Upper bound; slices of one patient still correlated \\ \hline
+Difference & -- & $\approx$ 3 points lower & Leakage inflates the score \\ \hline
+\end{tabularx}
+\caption{Validation accuracy under different splitting strategies (original model).}\label{tab:split}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{lab_split_accuracy.png}
+\caption{Validation accuracy under a random split versus a duplicate-aware group split.}
+\label{fig:split}
+\end{figure}
+
+\subsection{Sensitivity to Image Perturbations}
+\texttt{test\_realworld.py} applies controlled changes to a 400-scan sample. \textbf{Halving the brightness} drops accuracy to 43.0\%, and \textbf{cropping to the central 65\%} drops it to 39.8\%. Neither change alters the anatomy, and both occur routinely across scanners, windowing settings and cropping habits. The network never saw darker or cropped scans during training, so its filters and its large dense layer locked onto the brightness and pixel layout of the original data. Augmentation~\cite{shorten2019survey} is the obvious remedy. Section~\ref{sec:xai-pert} shows with Grad-CAM \emph{what} the network loses when this happens.
+
+\subsection{Out-of-Distribution Inputs}
+In negative-control tests the model labeled blank images, random noise and everyday photos with 94\% to 100\% confidence. A softmax classifier cannot opt out: its probabilities must sum to one over the four known classes. This overconfidence is well documented~\cite{guo2017calibration,hendrycks2017baseline}, and a confidently wrong answer is more dangerous for a screening aid than one that admits uncertainty.
+
+\subsection{External Validation on BraTS2020}\label{sec:brats-audit}
+Our toughest test used 40 FLAIR glioma slices from the independent BraTS2020 collection~\cite{menze2015brats,bakas2017advancing}. \texttt{external\_brats\_test.py} found that the network labeled every slice as no tumor, \textbf{0\% sensitivity}, at 99.0\% mean confidence. A channel/grayscale re-check (\texttt{brats\_grayscale\_recheck.py}) ruled out a formatting problem. The audit attributed the failure to domain shift (training is mostly contrast-enhanced T1, BraTS is FLAIR and skull-stripped), but accuracy alone could not show \emph{what} the network was looking at; Section~\ref{sec:xai-brats} answers that with XAI. Table~\ref{tab:robust} and Figure~\ref{fig:robust} summarize the audit.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{4.6cm}|L{3.2cm}|Y|}
+\hline
+\headrow \hcell{Test} & \hcell{Data} & \hcell{Result} \\ \hline
+Brightness reduced to 0.5$\times$ & 400-image sample & 43.0\% accuracy \\ \hline
+Center crop to 65\% & 400-image sample & 39.8\% accuracy \\ \hline
+Blank, noise and ordinary photos & Negative controls & 94\%--100\% confidence in a tumor/no-tumor label \\ \hline
+External BraTS2020 FLAIR gliomas & 40 slices & 0\% sensitivity (40/40 as no tumor), mean confidence 99.0\% \\ \hline
+\end{tabularx}
+\caption{Summary of robustness and external validation findings (original model).}\label{tab:robust}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{lab_robustness.png}
+\caption{Accuracy under perturbation and sensitivity on external BraTS2020 data (original model).}
+\label{fig:robust}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+\subsection{Retrained Model on the Sealed Test Split}\label{sec:retrained}
+For the XAI study we retrained the identical architecture and configuration with a fixed seed on the public 7,200-image release and evaluated it once on the sealed 1,600-image test split (Table~\ref{tab:cls}, Figure~\ref{fig:cm}). The model reaches \textbf{89.56\% test accuracy} and a macro-F1 of \textbf{0.895}, 5.7 points below its 95.27\% validation accuracy. Validation images come from the same folder as the training images and inherit its near-duplicates, so the test figure is the more honest estimate.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\headrow \hcell{Class} & \hcell{Precision} & \hcell{Recall} & \hcell{F1-score} & \hcell{Support} \\ \hline
+Glioma & 0.947 & 0.763 & 0.845 & 400 \\ \hline
+Meningioma & 0.900 & 0.858 & 0.878 & 400 \\ \hline
+No tumor & 0.793 & 0.998 & 0.884 & 400 \\ \hline
+Pituitary & 0.980 & 0.965 & 0.972 & 400 \\ \hline
+\textbf{Macro average} & \textbf{0.905} & \textbf{0.896} & \textbf{0.895} & \textbf{1,600} \\ \hline
+\multicolumn{4}{|l|}{\textbf{Overall test accuracy}} & \textbf{89.56\%} \\ \hline
+\end{tabular}
+\caption{Per-class precision, recall and F1-score of the retrained model on the sealed test split.}\label{tab:cls}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.46\textwidth]{confusion_matrix}
+\caption{Confusion matrix of the retrained model on the sealed test split.}
+\label{fig:cm}
+\end{figure}
+
+The classes behave very differently. Pituitary tumors are recognized almost perfectly (F1 0.972), and \emph{no tumor} has 99.75\% recall but only 79.3\% precision because the network uses it as a sink. \textbf{64 of the 400 gliomas (16\%) are called ``no tumor''} and 28 are called meningioma, giving a glioma recall of only 76.3\%, the most dangerous kind of error for a screening tool. The model is also confidently wrong: its 167 errors have a mean confidence of 89.9\% (98.3\% for correct predictions), and the four most confident mistakes are gliomas called ``no tumor'' at 100.0\%. These numbers say \emph{that} the model fails, but not \emph{why}; the XAI study below answers that.
+
+% ---------------------------------------------------------------------------------------------
+\subsection{Explainable AI Results}\label{sec:xai-results}
+
+\subsubsection{Individual prediction explanations}
+Figure~\ref{fig:gallery-correct} explains one correctly classified test slice per class with all four techniques.
+\begin{itemize}
+  \item \textbf{Glioma (sagittal):} Grad-CAM's strongest response is on the hypointense tumor in the upper hemisphere, but an equally strong hotspot lies in the neck below the skull base. LIME's most important superpixel covers the tumor, while IG and GradientSHAP scatter positive evidence over skull and scalp.
+  \item \textbf{Meningioma (axial):} all four methods highlight the bright, well-circumscribed extra-axial mass, the radiologically correct cue. IG and GradientSHAP trace its posterior rim, and Grad-CAM and LIME also weight the scalp at the left edge.
+  \item \textbf{No tumor (axial T2):} all methods focus on the lateral and third ventricles and the midline, a plausible ``normal brain'' cue. LIME's two positive superpixels are exactly the ventricles.
+  \item \textbf{Pituitary (coronal):} Grad-CAM does \emph{not} focus on the sella. It covers both hemispheres and the neck, and IG/GradientSHAP highlight the skull outline. The model seems to recognize this class largely from the appearance of a coronal slice rather than from the lesion.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{xai_gallery_correct}
+\caption{Explanations of correctly classified test slices by Grad-CAM, Integrated Gradients, GradientSHAP and LIME. Warm colors mark the regions that support the predicted class.}
+\label{fig:gallery-correct}
+\end{figure}
+
+Figure~\ref{fig:gallery-wrong} explains the four most confident mistakes: gliomas with an obvious ring-enhancing lesion, predicted as no tumor at 100.0\%. The gradient methods and LIME do highlight the lesion rim, so the network \emph{sees} the lesion. For the no-tumor class, however, Grad-CAM spreads over the skull, the neck and, in the third case, a thin white frame around the image, an export artifact rather than anatomy. The first two rows are the same picture: \texttt{Te-gl\_170.jpg} and \texttt{Te-gl\_178.jpg} are byte-identical. The explanations therefore also exposed duplicates inside the public test split, confirming the leakage audit.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{xai_gallery_misclassified}
+\caption{Explanations of the four most confident misclassifications (true glioma, predicted no tumor at 100\%).}
+\label{fig:gallery-wrong}
+\end{figure}
+
+\subsubsection{Global behavior: where does the model look?}
+Figure~\ref{fig:classmean} averages the Grad-CAM maps of all correctly classified test slices per class, and Table~\ref{tab:head} measures where the evidence lies over all 1,600 test slices.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{class_mean_gradcam}
+\caption{Mean image (top) and mean Grad-CAM map (bottom) of correctly classified test slices of each class.}
+\label{fig:classmean}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|r|c|c|c|c|}
+\hline
+\headrow \hcell{Group} & \hcell{$n$} & \hcell{Head area} & \hcell{Head energy} & \hcell{Border energy} & \hcell{Peak outside head} \\ \hline
+Glioma & 400 & 52.2 & 51.1 & 41.9 & 24.5 \\ \hline
+Meningioma & 400 & 54.6 & 60.4 & 30.4 & 31.2 \\ \hline
+No tumor & 400 & 56.1 & 57.0 & 35.4 & 31.2 \\ \hline
+Pituitary & 400 & 66.0 & 84.2 & 18.6 & 1.8 \\ \hline
+Correct & 1,433 & 56.8 & 63.2 & 31.0 & 21.5 \\ \hline
+Misclassified & 167 & 61.0 & 62.7 & 36.8 & 28.1 \\ \hline
+\textbf{All} & \textbf{1,600} & \textbf{57.2} & \textbf{63.2} & \textbf{31.6} & \textbf{22.2} \\ \hline
+\end{tabular}
+\caption{Where Grad-CAM places its evidence (all values in \%). Head area is the energy an uninformative map would place on the head; the 15-pixel border covers 36\% of the image.}\label{tab:head}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Barely better than chance overall:} 63.2\% of the Grad-CAM energy lies on the head, which covers 57.2\% of the image; 31.6\% sits in the image border; and for \textbf{22.2\% of test slices the most important location is outside the head}.
+  \item \textbf{Glioma is the worst class:} its head energy (51.1\%) is at chance level and its border holds 41.9\% of the evidence. The class-mean map is brightest on the left and right \emph{image edges}, where many glioma slices have black padding columns from being non-square. Meningioma and no-tumor maps also show strong arcs at the skull and image sides.
+  \item \textbf{Pituitary is the only well-behaved class:} 84.2\% of its energy is on the head (area 66.0\%), and only 1.8\% of slices peak outside it.
+  \item \textbf{Errors rely more on non-anatomical evidence:} misclassified slices put more energy on the border (36.8\% vs 31.0\%) and peak outside the head more often (28.1\% vs 21.5\%).
+\end{itemize}
+These measurements are direct evidence of \textbf{shortcut learning}~\cite{geirhos2020shortcut}: part of the decision rests on padding, framing and slice geometry, which differ systematically between the source collections that make up each class, rather than on the tumor.
+
+\subsubsection{Faithfulness of the explanations}
+Table~\ref{tab:faith} and Figure~\ref{fig:delins} test whether each map identifies the pixels the model actually depends on.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|r|c|c|c|}
+\hline
+\headrow \hcell{Method} & \hcell{$n$} & \hcell{Deletion AUC $\downarrow$} & \hcell{Insertion AUC $\uparrow$} & \hcell{Ins.\ $-$ Del.\ $\uparrow$} \\ \hline
+Grad-CAM & 200 & 0.636 $\pm$ 0.280 & 0.874 $\pm$ 0.212 & 0.237 \\ \hline
+Integrated Gradients & 200 & 0.187 $\pm$ 0.289 & 0.967 $\pm$ 0.089 & 0.779 \\ \hline
+GradientSHAP & 200 & 0.250 $\pm$ 0.344 & 0.992 $\pm$ 0.011 & 0.742 \\ \hline
+LIME & 40 & 0.174 $\pm$ 0.143 & 0.974 $\pm$ 0.041 & 0.800 \\ \hline
+Random map & 200 & 0.443 $\pm$ 0.399 & 0.889 $\pm$ 0.200 & 0.446 \\ \hline
+Random map (LIME subset) & 40 & 0.464 $\pm$ 0.411 & 0.913 $\pm$ 0.181 & 0.449 \\ \hline
+\end{tabular}
+\caption{Deletion and insertion AUC (mean $\pm$ s.d.) on stratified test slices.}\label{tab:faith}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{deletion_insertion}
+\caption{Mean deletion (left) and insertion (right) curves: probability of the predicted class as the most important pixels are removed or restored.}
+\label{fig:delins}
+\end{figure}
+
+The pixel-level methods are clearly faithful. Deleting the top pixels ranked by LIME (AUC 0.174), Integrated Gradients (0.187) or GradientSHAP (0.250) collapses the prediction within the first 10--20\% of pixels, much faster than random deletion (0.443; paired Wilcoxon $p<10^{-30}$ for IG and GradientSHAP). Restoring just 4\% of the GradientSHAP-ranked pixels restores the prediction (insertion AUC 0.992). \textbf{Grad-CAM scores worse than random on deletion} (0.636) and no better on insertion (0.874 vs 0.889, $p=0.08$). It explains the coarse $37\times37$ layer, a large share of its energy lies on the black background where ``deleting'' (setting to black) changes nothing, and black-fill deletion favors maps that mark bright tissue edges~\cite{hooker2019benchmark}. Grad-CAM therefore answers \emph{which region} drives a class, but it should not be read as a precise pixel-level account.
+
+\subsubsection{External BraTS2020: why the model misses every glioma}\label{sec:xai-brats}
+The retrained model reproduces the audit's failure. On 40 external BraTS2020 glioma slices (mean tumor area 4.6\% of the image) it predicts \textbf{no tumor for all 40 at 99.8\% mean confidence}. Because BraTS provides expert tumor masks, the explanations can now be checked against ground truth (Table~\ref{tab:brats}, Figure~\ref{fig:brats}).
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|c|c|}
+\hline
+\headrow \hcell{Map} & \hcell{Energy in tumor (\%)} & \hcell{Pointing game (\%)} \\ \hline
+Tumor-mask area (chance level) & 4.6 & -- \\ \hline
+Grad-CAM (predicted class: no tumor) & 1.9 & 15.0 \\ \hline
+Grad-CAM (glioma class) & \textbf{28.8} & \textbf{45.0} \\ \hline
+Integrated Gradients (glioma class) & 7.1 & 12.5 \\ \hline
+\end{tabular}
+\caption{Localization of explanations against expert tumor masks on external BraTS2020 FLAIR slices.}\label{tab:brats}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{brats_localisation}
+\caption{External BraTS2020 glioma slices with the expert tumor outline, and Grad-CAM for the predicted class, Grad-CAM for the glioma class, and Integrated Gradients for the glioma class.}
+\label{fig:brats}
+\end{figure}
+
+\begin{itemize}
+  \item The Grad-CAM evidence for the predicted \emph{no tumor} class covers the black background and the square image frame. Only 1.9\% of it lies on the tumor, \emph{below} the 4.6\% chance level, so the verdict is driven by the background around the skull-stripped brain, not by the brain.
+  \item Grad-CAM for the \emph{glioma} class puts 28.8\% of its energy inside the expert mask, \textbf{6.3 times the chance level}, and its maximum hits the tumor in 45\% of slices. The convolutional features do respond to glioma tissue, even on an unseen sequence and institution, but the classifier head weights the background shortcut far more heavily.
+  \item Integrated Gradients localizes poorly (7.1\%), scattering attribution over bright tissue, which is consistent with the sanity check below.
+\end{itemize}
+This is the main value of XAI in this project. The audit said only that the model fails on external data; the explanations show \emph{why} (background and framing cues dominate) and that the tumor features exist but are under-used.
+
+\subsubsection{Stability under perturbations}\label{sec:xai-pert}
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\headrow \hcell{Perturbation} & \hcell{Accuracy (\%)} & \hcell{Changed (\%)} & \hcell{Map corr.} & \hcell{Head energy (\%)} \\ \hline
+Clean & 91.5 & -- & -- & 62.9 \\ \hline
+Horizontal flip & 86.0 & 8.5 & 0.54 & 63.6 \\ \hline
+Darker (0.5$\times$) & 62.0 & 34.5 & 0.16 & 42.5 \\ \hline
+Brighter + contrast & 75.0 & 21.5 & 0.46 & 54.7 \\ \hline
+Center crop 65\% & 35.5 & 63.0 & 0.21 & 88.3 \\ \hline
+\end{tabular}
+\caption{Accuracy and Grad-CAM stability of the retrained model under perturbations (200 test slices). Changed: predictions that differ from the clean ones; Map corr.: Pearson correlation of aligned Grad-CAM maps.}\label{tab:pert}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{perturbation_gradcam}
+\caption{Grad-CAM under perturbations for a glioma and a pituitary test slice; red labels mark wrong predictions.}
+\label{fig:pert}
+\end{figure}
+
+The retrained model shows the same fragility as the original (Table~\ref{tab:pert}), and Grad-CAM shows what changes. Halving the brightness changes 34.5\% of the predictions, and the map decorrelates almost completely ($r=0.16$) while its head energy falls from 62.9\% to 42.5\%: attention moves \emph{off} the anatomy. A 65\% center crop, which removes the background and borders but keeps the brain, has the largest effect. Accuracy falls to \textbf{35.5\%} and 63\% of predictions change, the strongest evidence that the network depends on the image periphery. In Figure~\ref{fig:pert}, a glioma whose Grad-CAM sits on the orbits and skull changes class under every perturbation, and a sagittal pituitary slice becomes glioma when darkened and no tumor when brightened or cropped, each time with a different heatmap.
+
+\subsubsection{Sanity check: are the explanations about the model?}
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\headrow \hcell{Randomized up to} & \hcell{trained} & \hcell{+fc2} & \hcell{+fc1} & \hcell{+conv3} & \hcell{+conv2} & \hcell{+conv1} \\ \hline
+Grad-CAM & 1.000 & 0.039 & $-0.105$ & 0.006 & $-0.028$ & $-0.009$ \\ \hline
+Integrated Gradients & 1.000 & 0.785 & 0.746 & 0.712 & 0.706 & 0.713 \\ \hline
+\end{tabular}
+\caption{Spearman rank correlation between explanations of the trained model and of models with cumulatively randomized layers (40 slices).}\label{tab:sanity}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{sanity_randomisation}\\[6pt]
+\includegraphics[width=0.95\textwidth]{sanity_example}
+\caption{Cascading weight randomization: rank correlation with the trained model's maps (top) and Grad-CAM of one slice as layers are randomized (bottom).}
+\label{fig:sanity}
+\end{figure}
+
+Grad-CAM \textbf{passes} the test of Adebayo et al.~\cite{adebayo2018sanity}: randomizing only the output layer drops its correlation with the trained model's map from 1 to 0.04, and it stays near zero. Integrated Gradients only partly passes. Even with \emph{every} layer randomized its attribution magnitudes still correlate at about 0.71, because IG multiplies gradients by $(\mathbf{x}-\mathbf{x}')$ and so reflects the image's own bright structures whatever the weights. GradientSHAP shares this factor. This explains IG's poor BraTS localization despite its good deletion score, and it is why we treat the methods as complementary.
+
+\subsection{Overall Interpretation}
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{2.9cm}|C{2.0cm}|C{1.8cm}|C{2.2cm}|C{1.7cm}|Y|}
+\hline
+\headrow \hcell{Method} & \hcell{Deletion} & \hcell{Insertion} & \hcell{BraTS localization} & \hcell{Sanity} & \hcell{Best use} \\ \hline
+Grad-CAM & worse than random & $\approx$ random & good (glioma class) & passes & Region-level, class-discriminative; in the app \\ \hline
+Integrated Gradients & good & good & poor & partly fails & Pixel detail; cross-check with Grad-CAM \\ \hline
+GradientSHAP & good & best & -- & shares IG factor & Contributions vs.\ typical training scans \\ \hline
+LIME & best & good & -- & -- & Model-agnostic superpixel check \\ \hline
+\end{tabularx}
+\caption{Summary of the four XAI techniques on SimpleCNN.}\label{tab:xai-summary}
+\end{table}
+
+Together, the audit and the XAI study give a consistent picture. The model is accurate on scans that look like its training data and unreliable elsewhere, and the explanations show why: alongside genuine tumor cues, it relies on padding, borders, slice geometry and global brightness. Those cues explain its confident ``no tumor'' calls for visible gliomas, its complete failure on skull-stripped external scans, and its collapse under brightness changes and cropping. None of this means deep learning should be abandoned for tumor detection. It means models must be trained and validated more carefully, and their reasoning must be inspected, not only their accuracy.

@@ -18,7 +18,7 @@ A PyTorch CNN classifier and Flask web application for classifying brain MRI sca
 │   └── run_xai.py                # Runs all XAI experiments -> xai_outputs/ and paper/figures, paper/generated
 ├── xai_outputs/                  # XAI figures (PNG) and xai_results.json from the latest run
 ├── notebooks/XAI_Brain_Tumor_MRI.ipynb  # Interactive XAI walkthrough
-├── paper/                        # LaTeX project report (main.tex; group details in details.tex)
+├── paper/                        # LaTeX lab report (NN & DL Lab format): main.tex, sections/, main.pdf
 ├── class_indices.json            # Class label index mapping
 ├── accuracy.txt                  # Best validation accuracy recorded by train_model.py
 ├── requirements.txt              # Python dependencies

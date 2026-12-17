@@ -1,0 +1,37 @@
+\section{Web Application and Deployment}
+
+\subsection{Flask Server and Prediction Endpoint}
+The trained model is served by \texttt{app.py}, a lightweight Flask app~\cite{flask}. At start-up it reads \texttt{class\_indices.json}, inverts the mapping to translate indices back into class names, rebuilds SimpleCNN from the shared definition in \texttt{model\_def.py}, loads the saved weights and switches the model to evaluation mode. The root path (\texttt{/}) serves the landing page \texttt{index.html}, and the prediction route serves \texttt{prediction.html}.
+
+A POST request with an uploaded image goes through exactly the training transform (RGB conversion, $150\times150$ resize, tensor). The server runs a forward pass, applies softmax to the four logits, and, as part of the XAI update, runs one backward pass to compute the \textbf{Grad-CAM heatmap of the predicted class}. The JSON response contains:
+\begin{itemize}
+  \item \texttt{prediction} and \texttt{confidence}: the top class and its probability, as before;
+  \item \texttt{probabilities} (new): the probability of every class, so that a near-tie is visible;
+  \item \texttt{gradcam} (new): the heatmap overlaid on the scan, encoded as a base64 PNG.
+\end{itemize}
+
+\subsection{User Interface}
+On the prediction page a user drags an MRI slice into the upload zone or picks a file. The page shows the predicted category and its confidence and, below it, a \textbf{``Why this prediction? (Grad-CAM)''} panel with the heatmap, the full probability list and a short reading guide. Red and yellow regions contributed most to the prediction. A heatmap that falls outside the brain or on the image border means the model relied on non-anatomical cues, and the prediction should not be trusted. The interface remains minimal so it can be demonstrated in a lab:
+\begin{enumerate}
+  \item create a virtual environment and install \texttt{requirements.txt};
+  \item place the dataset layout and the saved weights in the project root;
+  \item run \texttt{python app.py} and open the local address on port 5000.
+\end{enumerate}
+
+\subsection{Deployment Considerations}
+Inference is a single forward pass through a small CNN, and the explanation adds one backward pass, so a CPU answers almost instantly. Aside from the 81 MiB model file, deployment costs are minimal. Two limitations remain:
+\begin{itemize}
+  \item \textbf{No rejection threshold:} the app still picks the highest softmax probability, so every image gets a label, even one that is not a brain MRI. The Grad-CAM panel makes such cases visible but does not reject them.
+  \item \textbf{No input validation:} image type, modality and sequence are not checked before prediction.
+\end{itemize}
+The app is therefore strictly a technical demonstration, not a clinical diagnostic tool.
+
+\subsection{Request--Response Flow}
+\begin{enumerate}
+  \item \textbf{Upload:} the browser sends the image in a multipart form request.
+  \item \textbf{Prepare:} the server decodes it with Pillow, converts it to RGB, resizes it and wraps it in a one-image batch.
+  \item \textbf{Predict:} the model runs in evaluation mode, and softmax turns the logits into four probabilities.
+  \item \textbf{Explain (new):} the gradient of the predicted logit with respect to the last convolution block's feature maps gives the Grad-CAM weights; the weighted, rectified map is upsampled and blended with the scan.
+  \item \textbf{Respond:} the app returns the label, confidence, all probabilities and the heatmap.
+\end{enumerate}
+The pipeline needs one decode, one forward pass and one backward pass, so it stays easy to follow, and the explanation is available exactly when a user is deciding whether to trust the answer.

@@ -1,0 +1,73 @@
+\section{Literature Review}
+
+\subsection{Brain Tumor Types and MRI Appearance}
+The four classes we chose map directly to real clinical categories~\cite{louis2021who}:
+\begin{itemize}
+  \item \textbf{Gliomas} grow from glial cells inside the brain tissue itself, ranging from lower-grade lesions to aggressive glioblastomas. On a scan they usually look like irregular, spreading masses surrounded by swelling, often with an enhancing rim.
+  \item \textbf{Meningiomas} form in the meninges (the membranes covering the brain) and typically appear as well-defined masses outside the brain tissue that light up brightly with contrast dye.
+  \item \textbf{Pituitary tumors}, usually adenomas, develop in the sella turcica at the base of the brain and are recognized mostly by their location near the optic chiasm.
+  \item \textbf{No tumor} covers healthy scans with no visible lesion.
+\end{itemize}
+Because the three tumor types look different and appear in distinct places, a four-way classifier makes practical sense. Their visual boundaries can still blur, so separating them is not trivial.
+
+\subsection{Classical Machine Learning for Tumor Classification}
+Before deep learning, tumor classification pipelines were built one manual step at a time: skull stripping and intensity normalization, segmentation of the region of interest, hand-picked texture, shape and intensity features, and a classifier such as a support vector machine or random forest. A staple dataset from that era is the figshare collection of 3,064 contrast-enhanced T1-weighted slices from 233 patients, introduced with tumor-region augmentation and partitioning~\cite{cheng2015enhanced}. These pipelines were interpretable and worked on small datasets, but they depended on accurate segmentation and expert-chosen features and broke down whenever the imaging protocol changed~\cite{litjens2017survey}.
+
+\subsection{Convolutional Neural Networks}
+Convolutional networks learn the features themselves. A convolution layer slides small learnable filters across an image; because the filters share weights across positions, the same edge or texture detector is applied everywhere. Pooling layers shrink the spatial resolution, making the model more tolerant of small shifts. Early work on handwritten digits laid out the blueprint of stacked convolution, pooling and fully connected layers~\cite{lecun1998gradient}. AlexNet then showed at scale that GPU-trained networks with ReLU and dropout could dominate image classification~\cite{krizhevsky2012imagenet}, followed by VGG with uniform $3\times3$ filters~\cite{simonyan2015vgg} and ResNet with residual connections~\cite{he2016resnet}; LeCun, Bengio and Hinton give a standard overview~\cite{lecun2015deep}. CNN classifiers for brain tumor MRI report high accuracy, from capsule networks~\cite{afshar2018capsule} and transfer learning~\cite{deepak2019brain,swati2019brain} to compact custom CNNs~\cite{sultan2019multi,badza2020classification}.
+
+SimpleCNN takes the VGG recipe and scales it down: a block of $3\times3$ convolutions with padding, ReLU and $2\times2$ max pooling, repeated three times. Being shallow, it trains quickly and is easy to walk through, but it has limited capacity to learn deep, robust abstract features.
+
+\subsection{Transfer Learning and Data Augmentation}
+Two techniques sit at the core of modern medical image classification:
+\begin{itemize}
+  \item \textbf{Transfer learning} starts from weights learned on a large dataset (usually ImageNet) and fine-tunes them for the target task, which usually improves accuracy and stability when labeled scans are scarce~\cite{pan2010survey}.
+  \item \textbf{Data augmentation} applies random rotations, flips, brightness shifts, crops and noise to training images so that the network learns to handle realistic variation~\cite{shorten2019survey}.
+\end{itemize}
+Our baseline uses neither: it is trained from scratch on plain resized images. That kept the setup simple but, as our tests and explanations show, it is a main reason the model breaks so easily.
+
+\subsection{Dataset Leakage, Generalization and Reliability}
+Letting evaluation data leak into training inflates scores~\cite{kaufman2012leakage}. In medical imaging this usually happens through \emph{patient-level leakage} (slices of one patient in both splits) and \emph{duplicate leakage} (the same scan re-saved under another filename). Zech et al.\ showed that a chest X-ray pneumonia model performed noticeably worse on scans from hospitals it had not seen~\cite{zech2018variable}. Softmax classifiers are also usually overconfident~\cite{guo2017calibration}, which makes the top softmax score a weak detector of inputs that fall outside the training data~\cite{hendrycks2017baseline}.
+
+\subsection{Explainable Artificial Intelligence: Concepts}
+\textbf{Interpretability} is the degree to which a human can understand the cause of a model's decision; \textbf{explainability} refers to the techniques that produce such understanding for models that are not interpretable by design~\cite{doshivelez2017rigorous,arrieta2020xai}. An \emph{explanation} relates a model's output to its input in terms a person can check, for example a heatmap over the MRI slice. XAI methods are classified along four axes~\cite{arrieta2020xai,vandervelden2022xai}:
+\begin{itemize}
+  \item \textbf{Intrinsic vs.\ post-hoc:} interpretable-by-design models (linear models, decision trees)~\cite{rudin2019stop} versus methods that explain an already trained black box. Our CNN is explained \emph{post hoc}, so the project does not need to be rebuilt.
+  \item \textbf{Local vs.\ global:} why \emph{this} slice was called a meningioma, versus where the model usually looks for a class.
+  \item \textbf{Model-specific vs.\ model-agnostic:} Grad-CAM needs the CNN's feature maps and gradients, while LIME only queries the model as a function.
+  \item \textbf{Gradient-based vs.\ perturbation-based:} differentiating the output with respect to the input or activations, versus observing how the output changes when parts of the input are hidden.
+\end{itemize}
+A good explanation is \emph{faithful} (it reflects the model's actual reasoning), \emph{class-discriminative}, \emph{sensitive} to the model's parameters, \emph{stable} under irrelevant changes, and understandable. Sundararajan et al.\ formalized the axioms of \emph{sensitivity} and \emph{implementation invariance}~\cite{sundararajan2017ig}, and Shapley-value methods add \emph{local accuracy}, \emph{missingness} and \emph{consistency}~\cite{lundberg2017shap,shapley1953value}.
+
+\subsection{XAI Techniques for CNN Image Classifiers}
+\begin{itemize}
+  \item \textbf{Saliency and occlusion.} Zeiler and Fergus visualized CNN features by deconvolution and occlusion~\cite{zeiler2014visualizing}, and Simonyan et al.\ used input gradients as saliency maps~\cite{simonyan2014saliency}; these maps are noisy, which motivated SmoothGrad~\cite{smilkov2017smoothgrad}.
+  \item \textbf{CAM and Grad-CAM.} Class Activation Mapping localizes class evidence with a weighted sum of the last convolutional feature maps~\cite{zhou2016cam}. \textbf{Grad-CAM} generalizes it to any CNN by weighting each map with the averaged gradient of the class score~\cite{selvaraju2017gradcam}; it is class-discriminative, needs no retraining and is the most common explanation in medical imaging~\cite{vandervelden2022xai}. Grad-CAM++ refines the weights~\cite{chattopadhay2018gradcampp}. Its resolution is limited to that of the target layer.
+  \item \textbf{Integrated Gradients (IG)} integrates gradients along a straight path from a baseline image to the input and satisfies completeness: the attributions sum to the change in output~\cite{sundararajan2017ig}.
+  \item \textbf{SHAP} assigns each feature its Shapley value from cooperative game theory~\cite{lundberg2017shap,shapley1953value}. For deep networks, \emph{GradientSHAP}/expected gradients averages IG over baselines drawn from the training data~\cite{erion2021expected}.
+  \item \textbf{LIME} perturbs superpixels of one image, queries the model, and fits a sparse local linear surrogate whose weights explain that single prediction~\cite{ribeiro2016lime}; it is model-agnostic and depends on the segmentation (SLIC~\cite{achanta2012slic}).
+\end{itemize}
+
+\subsection{Evaluating Explanations and XAI in Medical Imaging}
+Because there is rarely a ground-truth explanation, proxy tests are used. \emph{Deletion and insertion} remove or restore pixels in order of importance and track the class probability~\cite{petsiuk2018rise}; ROAR retrains after removal~\cite{hooker2019benchmark}. \emph{Localization} compares saliency with expert annotations, for example with the pointing game~\cite{zhang2018excitation}. \emph{Sanity checks} require that maps change when the model's weights are randomized, a test some saliency methods fail~\cite{adebayo2018sanity}. In medical imaging, saliency maps often localize pathology worse than radiologists~\cite{saporta2022benchmarking,arun2021trustworthiness} and are easy to over-interpret~\cite{ghassemi2021false}. Nevertheless, they have exposed shortcut learning, such as COVID-19 detectors that rely on laterality markers and image borders~\cite{degrave2021shortcuts}. For brain tumors, Windisch et al.\ found with Grad-CAM that some correct predictions relied on regions outside the tumor~\cite{windisch2020implementation}, and Zeineldin et al.\ showed that gradient methods disagree substantially on brain MRI~\cite{zeineldin2022explainability}.
+
+\subsection{Research Gap Addressed by This Project}
+Most student projects and published papers on brain tumor MRI classification stop at a single accuracy score on a random split. When explanations are shown at all, they are a few hand-picked heatmaps. Table~\ref{tab:gap} summarizes representative work.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{3.4cm}|L{4.4cm}|Y|}
+\hline
+\headrow \hcell{Work} & \hcell{Approach} & \hcell{Limitation / gap} \\ \hline
+Cheng et al.~\cite{cheng2015enhanced} & Hand-crafted features, tumor-region augmentation & Needs tumor ROI; no explanation \\ \hline
+Deepak \& Ameer~\cite{deepak2019brain}; Swati et al.~\cite{swati2019brain} & Transfer learning (GoogLeNet, VGG) & Same-source test sets; black box \\ \hline
+Sultan et al.~\cite{sultan2019multi}; Bad\v{z}a \& Barjaktarovi\'c~\cite{badza2020classification} & Custom CNNs & No external validation or interpretability \\ \hline
+Windisch et al.~\cite{windisch2020implementation} & CNN + Grad-CAM on MRI & Qualitative only, one method \\ \hline
+Zeineldin et al.~\cite{zeineldin2022explainability} & Several gradient XAI methods & No faithfulness or sanity-check evaluation \\ \hline
+\textbf{This work} & SimpleCNN + leakage/robustness audit + Grad-CAM, IG, GradientSHAP, LIME & Explanations measured (faithfulness, BraTS masks, stability, sanity) and served in the app \\ \hline
+\end{tabularx}
+\caption{Comparison of existing work, limitations and gap analysis.}\label{tab:gap}
+\end{table}
+
+We are not proposing a new architecture. Our contribution is to pair a standard, reproducible CNN with a quantitative reliability audit \emph{and} a quantitative explainability study. The audit measures the gap between a neat benchmark score and real-world performance; the explanations show what the network actually looks at, and therefore why that gap exists.

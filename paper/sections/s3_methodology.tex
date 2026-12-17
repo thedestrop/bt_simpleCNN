@@ -1,0 +1,182 @@
+\section{Methodology and Working}
+
+We built the project as a modular pipeline (Figure~\ref{fig:pipeline}):
+\begin{enumerate}
+  \item \textbf{Prepare the data:} load and label the MRI image folders, resize every scan and convert it to a tensor.
+  \item \textbf{Split and train:} divide the data into training and validation subsets, train the CNN and save the best checkpoint.
+  \item \textbf{Serve predictions:} a Flask server loads the saved weights, answers prediction requests and now returns a Grad-CAM explanation with each one.
+  \item \textbf{Audit the model:} a separate evaluation package stress-tests the trained network (leakage, perturbations, out-of-distribution inputs, external data).
+  \item \textbf{Explain the model (XAI):} an XAI module explains the trained network post hoc with four techniques, and an evaluation layer measures how trustworthy those explanations are.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+{\setstretch{1.0}
+\begin{tikzpicture}[
+  node distance=0.36cm and 0.5cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.85cm, text width=3.1cm, fill=white},
+  xai/.style={box, fill=orange!12, draw=orange!70!black},
+  ev/.style={box, fill=rowalt, draw=navy},
+  arr/.style={-{Stealth[length=2mm]}, thick, color=navy!80!black}]
+\node[box] (data) {Brain Tumor MRI dataset (4 classes)};
+\node[box, below=of data] (split) {80/20 train/val split; sealed test split};
+\node[box, below=of split] (pre) {RGB, resize $150{\times}150$, tensor in $[0,1]$};
+\node[box, below=of pre] (cnn) {SimpleCNN: 3 conv blocks + MLP};
+\node[box, below=of cnn] (pred) {Softmax: class + confidence};
+\node[xai, right=0.9cm of split] (gc) {\textbf{Grad-CAM} (last conv layer)};
+\node[xai, below=of gc] (ig) {\textbf{Integrated Gradients} (black baseline)};
+\node[xai, below=of ig] (gs) {\textbf{GradientSHAP} (training-image baselines)};
+\node[xai, below=of gs] (li) {\textbf{LIME} (SLIC superpixels)};
+\node[ev, right=0.9cm of gc] (e1) {Deletion / insertion faithfulness};
+\node[ev, below=of e1] (e2) {Head-region energy, class-mean maps};
+\node[ev, below=of e2] (e3) {BraTS tumor-mask localization};
+\node[ev, below=of e3] (e4) {Perturbation stability, randomization check};
+\node[draw=orange!70!black, dashed, rounded corners, fit=(gc)(li), inner sep=4pt, label={[font=\footnotesize\bfseries]above:XAI module}] (xbox) {};
+\node[draw=navy, dashed, rounded corners, fit=(e1)(e4), inner sep=4pt, label={[font=\footnotesize\bfseries]above:Explanation evaluation}] (ebox) {};
+\node[box, fill=green!8, draw=green!50!black, below=1.1cm of pred] (app) {Flask app: prediction + Grad-CAM heatmap};
+\node[box, fill=gray!10, anchor=north] (interp) at (ebox.south |- app.north) {Interpretation: features, failure modes, shortcuts};
+\draw[arr] (data) -- (split); \draw[arr] (split) -- (pre); \draw[arr] (pre) -- (cnn); \draw[arr] (cnn) -- (pred); \draw[arr] (pred) -- (app);
+\draw[arr] (cnn.east) -- (cnn.east -| xbox.west);
+\draw[arr] (xbox.east |- e2.south) -- (ebox.west |- e2.south);
+\draw[arr] (ebox.south) -- (interp.north);
+\draw[arr] (xbox.south) |- (app.east);
+\end{tikzpicture}\par}
+\caption{End-to-end workflow: training, serving, and the XAI module with its explanation-evaluation layer.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Dataset}
+The images form a four-class brain MRI collection with the subfolders \texttt{glioma}, \texttt{meningioma}, \texttt{notumor} and \texttt{pituitary}, matching the Kaggle Brain Tumor MRI Dataset~\cite{nickparvar2021dataset}, which merges slices from figshare~\cite{cheng2015enhanced}, SARTAJ~\cite{bhuvaji2020dataset} and Br35H~\cite{hamada2020br35h}. The work used two copies of this collection (Table~\ref{tab:dataset}):
+\begin{itemize}
+  \item \textbf{Original model (audit, Section~\ref{sec:audit}):} a local 7,153-image folder (about 154 MB), split 80/20 at random with no separate test set. All leakage and robustness results of Sections~\ref{sec:headline}--\ref{sec:brats-audit} refer to this model.
+  \item \textbf{Retrained model (XAI study, Section~\ref{sec:xai-results}):} the public 7,200-image release (1,800 per class) with its official \emph{Training}/\emph{Testing} division. Following our own audit recommendations, we split the Training part 80/20 with a fixed seed (42), used the validation part only for checkpoint selection, and kept the 1,600-image Testing part \textbf{sealed}: it was never used for training or model selection. All test metrics and XAI analyses use it.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabularx}{\textwidth}{|L{3.6cm}|X|Y|}
+\hline
+\headrow \hcell{Aspect} & \hcell{Original model (audit)} & \hcell{Retrained model (XAI study)} \\ \hline
+Total images & 7,153 (about 154 MB) & 7,200 (1,800 per class) \\ \hline
+Source collections & figshare, SARTAJ, Br35H & figshare, SARTAJ, Br35H (public release) \\ \hline
+Class indices & \multicolumn{2}{l|}{glioma = 0, meningioma = 1, notumor = 2, pituitary = 3} \\ \hline
+Training subset & 5,722 (80\%, random, unseeded) & 4,480 (80\% of Training, seed 42) \\ \hline
+Validation subset & 1,431 (20\%) & 1,120 (20\% of Training) \\ \hline
+Test set & None & 1,600 sealed (400 per class) \\ \hline
+Input size & \multicolumn{2}{l|}{$150\times150$ pixels, RGB, values scaled to $[0,1]$} \\ \hline
+\end{tabularx}
+\caption{Dataset statistics and split configuration of the two models.}\label{tab:dataset}
+\end{table}
+
+Each image gets its label from its folder name. torchvision's \texttt{ImageFolder} sorts the subfolder names alphabetically and assigns integer indices, saved in \texttt{class\_indices.json}, which the training script writes and the web server reads so that both agree on what each number means. Per-class counts of the retrained model's splits are listed in Table~\ref{tab:dataset-counts}. The dataset and the trained weights (about 81 MB) exceed GitHub's file limits and are excluded with \texttt{.gitignore}; \texttt{scripts/prepare\_dataset.py} recreates the folder layout from the public release.
+
+\begin{table}[H]
+\centering\small
+\rowcolors{2}{rowalt}{white}
+\begin{tabular}{|l|r|r|r|r|}
+\hline
+\headrow \hcell{Class} & \hcell{Train} & \hcell{Validation} & \hcell{Test (sealed)} & \hcell{Total} \\ \hline
+Glioma & 1,115 & 285 & 400 & 1,800 \\ \hline
+Meningioma & 1,123 & 277 & 400 & 1,800 \\ \hline
+No tumor & 1,111 & 289 & 400 & 1,800 \\ \hline
+Pituitary & 1,131 & 269 & 400 & 1,800 \\ \hline
+\textbf{Total} & \textbf{4,480} & \textbf{1,120} & \textbf{1,600} & \textbf{7,200} \\ \hline
+\end{tabular}
+\caption{Per-class split of the retrained model's dataset.}\label{tab:dataset-counts}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{dataset_samples}
+\caption{Example test slices of each class. Orientation (axial, coronal, sagittal), field of view and intensity vary widely.}
+\label{fig:samples}
+\end{figure}
+
+\subsection{Software Environment}
+The project uses a small set of mature Python libraries, all listed in \texttt{requirements.txt}:
+\begin{itemize}
+  \item \textbf{PyTorch}~\cite{paszke2019pytorch}: tensors, automatic differentiation, neural-network modules and optional GPU execution.
+  \item \textbf{torchvision}: the \texttt{ImageFolder} dataset class and image transforms.
+  \item \textbf{Flask}~\cite{flask}: the lightweight web server; \textbf{Pillow}: image decoding.
+  \item \textbf{Hashing utilities}: perceptual-hash duplicate clustering in the evaluation scripts~\cite{krawetz2013kind}.
+  \item \textbf{XAI libraries (new):} \textbf{Captum}~\cite{kokhlikyan2020captum} for Integrated Gradients and GradientSHAP, \textbf{LIME}~\cite{ribeiro2016lime}, \textbf{scikit-image} for SLIC superpixels and Otsu masks, and \textbf{matplotlib} for the figures. Grad-CAM is implemented directly with PyTorch hooks.
+\end{itemize}
+The code runs on a standard CPU and automatically uses the first CUDA device if one is available; the XAI study ran on CPU in about 14 minutes.
+
+\subsection{Data Preprocessing}
+Preprocessing is minimal and identical for training, validation, inference and explanation:
+\begin{enumerate}
+  \item \textbf{Convert to RGB:} the raw data mixes grayscale and color files, so every scan becomes a three-channel image.
+  \item \textbf{Resize:} each image is scaled to $150\times150$ pixels.
+  \item \textbf{Convert to tensor:} \texttt{ToTensor} yields floating-point values between 0 and 1.
+\end{enumerate}
+We skipped mean/standard-deviation normalization and used no data augmentation. The $150\times150$ resolution keeps most lesion outlines while allowing fast batches of 32, but forcing non-square slices into a square frame without preserving the aspect ratio distorts the anatomy and, as the XAI study shows, leaves padding borders that the network learns to exploit. The XAI module uses exactly the same transform (shared in \texttt{model\_def.py}), so the explanations describe the deployed model's real input.
+
+\subsection{Train--Validation(--Test) Split}
+For the original model, \texttt{random\_split} divided the whole folder 80/20 at the image level, not stratified, not grouped by patient and blind to duplicates, and the best validation score doubled as the reported accuracy. For the retrained model, \texttt{train\_model.py} now seeds the split (seed 42) and saves a per-epoch history (\texttt{training\_history.json}), and the official test split stays untouched. Both data loaders use batch size 32; the training loader shuffles every epoch.
+
+\subsection{Overall System Workflow}
+At runtime the workflow has four decoupled phases:
+\begin{enumerate}
+  \item \textbf{Offline training:} \texttt{train\_model.py} trains SimpleCNN and writes \texttt{brain\_tumor\_model.pth}, \texttt{class\_indices.json}, \texttt{accuracy.txt} and \texttt{training\_history.json}.
+  \item \textbf{Serving:} \texttt{app.py} loads the checkpoint and class map and serves a landing page, a prediction page and a prediction endpoint that also returns a Grad-CAM heatmap.
+  \item \textbf{Evaluation:} scripts in \texttt{evaluation/} stress-test the checkpoint in ways the training script never does.
+  \item \textbf{Explanation:} \texttt{python -m xai.run\_xai} explains the checkpoint with four XAI techniques, evaluates the explanations, and writes every figure and table of Section~\ref{sec:xai-results}.
+\end{enumerate}
+
+\subsection{Explainable AI Module}\label{sec:xai-method}
+Let $f$ be the trained network, $y^c$ the logit of class $c$ and $\hat c = \arg\max_c y^c$ the predicted class. Every explanation below is computed for $\hat c$ unless stated otherwise (\texttt{xai/core.py}).
+
+\textbf{Grad-CAM (primary technique).} Grad-CAM~\cite{selvaraju2017gradcam} is applied to the output of the last convolution block before pooling (Conv3 + ReLU, 128 feature maps $A^k$ of $37\times37$), the deepest layer that still keeps spatial layout. Each map is weighted by its spatially averaged gradient and the positive part of the weighted sum is kept:
+\begin{equation}
+\alpha^c_k=\frac{1}{Z}\sum_{i,j}\frac{\partial y^c}{\partial A^k_{ij}},\qquad
+L^c_{\text{Grad-CAM}}=\mathrm{ReLU}\Big(\sum_k\alpha^c_k A^k\Big).
+\end{equation}
+The map is upsampled to $150\times150$, normalized to $[0,1]$ and overlaid on the scan (red marks high importance). It costs one forward and one backward pass, so it can run with every prediction in the web app.
+
+\textbf{Integrated Gradients.} IG~\cite{sundararajan2017ig} integrates the gradient on the straight path from a baseline $\mathbf{x}'$ (a black image, which is also the MRI background) to the input, using $m=50$ steps:
+\begin{equation}
+\mathrm{IG}_i(\mathbf{x})=(x_i-x'_i)\int_0^1\frac{\partial f_c\big(\mathbf{x}'+\alpha(\mathbf{x}-\mathbf{x}')\big)}{\partial x_i}\,d\alpha .
+\end{equation}
+
+\textbf{GradientSHAP.} SHAP~\cite{lundberg2017shap} attributes to feature $i$ its Shapley value, the average marginal contribution of $i$ over all coalitions $S$ of the other features $F$:
+\begin{equation}
+\phi_i=\sum_{S\subseteq F\setminus\{i\}}\frac{|S|!\,(|F|-|S|-1)!}{|F|!}\big[f_c(S\cup\{i\})-f_c(S)\big].
+\end{equation}
+This is intractable for 67,500 input values, so GradientSHAP / expected gradients~\cite{erion2021expected} estimates it by averaging IG over baselines drawn from a background set (24 random training images plus the black image, 50 samples).
+
+\textbf{LIME.} LIME~\cite{ribeiro2016lime} splits the slice into about 60 SLIC superpixels, creates 1,000 perturbed copies in which random superpixels are blacked out, queries the network, and fits a weighted linear surrogate $g$ that minimizes $\sum_z \pi_{\mathbf{x}}(z)\,(f_c(z)-g(z'))^2+\Omega(g)$. The surrogate's weights are the superpixel importances. Because it never uses gradients, LIME is an independent check on the other three methods.
+
+\subsection{Evaluation of the Explanations}\label{sec:xai-eval}
+Heatmaps are easy to over-interpret~\cite{ghassemi2021false}, so every explanation was also measured on the sealed test split:
+\begin{itemize}
+  \item \textbf{Faithfulness (deletion / insertion)~\cite{petsiuk2018rise}:} pixels are removed (set to black) or restored into a blurred copy in order of importance, in 25 steps, and the area under the predicted-class probability curve is recorded (lower deletion AUC and higher insertion AUC are better). A random map is the baseline; paired Wilcoxon tests compare each method with it (200 stratified images; LIME on 40).
+  \item \textbf{Head-region energy:} a head mask $M$ is computed by Otsu thresholding~\cite{otsu1979threshold}, hole filling and the largest connected component. The share of Grad-CAM energy inside it, $E_M=\sum_{i\in M}S_i/\sum_i S_i$, is compared with the mask's area (what an uninformative map would score). We also report the energy in a 15-pixel image border and how often the map's maximum lies outside the head, over all 1,600 test slices.
+  \item \textbf{Tumor localization on BraTS2020:} on 40 external FLAIR glioma slices with expert masks $T$~\cite{menze2015brats,bakas2017advancing}, we measure the energy inside $T$ and the pointing game~\cite{zhang2018excitation} (maximum within 5 pixels of $T$). Chance level is the mask area.
+  \item \textbf{Stability:} on 200 test slices, Grad-CAM is recomputed after a horizontal flip, 50\% dimming, a brightness/contrast increase and a 65\% center crop. We report accuracy, changed predictions and the correlation between the aligned maps.
+  \item \textbf{Sanity check~\cite{adebayo2018sanity}:} layers are re-initialized cumulatively from the output to the input, and the Spearman correlation with the trained model's maps is measured on 40 slices. A trustworthy method must decorrelate.
+\end{itemize}
+
+\subsection{Repository Organization and Reproducibility}
+The repository keeps every piece in its place:
+\begin{itemize}
+  \item \textbf{Root:} training script, Flask server, shared model definition (\texttt{model\_def.py}), class map, accuracy record and dependency list.
+  \item \textbf{\texttt{templates/}:} the two HTML pages, the prediction page now with the Grad-CAM panel.
+  \item \textbf{\texttt{evaluation/}:} the audit scripts and their JSON outputs.
+  \item \textbf{\texttt{xai/}, \texttt{xai\_outputs/}, \texttt{notebooks/}:} the XAI module, its saved figures and \texttt{xai\_results.json}, and an executed notebook that walks through the four techniques.
+  \item \textbf{\texttt{paper/}:} this report; its tables are generated directly from the XAI outputs.
+\end{itemize}
+Reproduction takes five steps: install the dependencies, download and lay out the dataset, run \texttt{train\_model.py}, run the evaluation scripts, and run \texttt{python -m xai.run\_xai}.
+
+\subsection{Step-by-Step Training Procedure}
+For every mini-batch the training loop in \texttt{train\_model.py}:
+\begin{enumerate}
+  \item moves the images and labels to the chosen device (CPU or GPU);
+  \item clears old gradients with \texttt{optimizer.zero\_grad()};
+  \item runs the forward pass to get four logits per image and takes the arg-max as the prediction;
+  \item computes the cross-entropy loss against the ground truth;
+  \item during training only, back-propagates with \texttt{loss.backward()} and updates the weights with \texttt{optimizer.step()};
+  \item accumulates loss and correct predictions for the per-epoch averages.
+\end{enumerate}
+Validation repeats steps 1, 3, 4 and 6 inside \texttt{torch.no\_grad()} with the model in evaluation mode, so dropout is off and no validation gradient ever updates the weights.

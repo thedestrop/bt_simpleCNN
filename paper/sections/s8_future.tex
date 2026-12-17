@@ -1,0 +1,30 @@
+\section{Future Work}
+
+The audit and the explanations point to a prioritized set of upgrades.
+
+\textbf{First, fix data handling and evaluation:}
+\begin{itemize}
+  \item \textbf{Remove duplicates upfront:} delete exact and perceptual duplicates before splitting.
+  \item \textbf{Group by patient:} recover or reconstruct patient IDs so that each patient's slices stay in one split.
+  \item \textbf{Keep the sealed test set:} keep the stratified train/validation/test partition introduced for the retrained model, never touching the test set during model selection.
+  \item \textbf{Report full metrics:} per-class precision, recall, F1 and confusion matrices alongside accuracy, as we now do.
+\end{itemize}
+
+\textbf{Second, remove the shortcuts that XAI exposed (XAI-guided retraining):}
+\begin{itemize}
+  \item \textbf{Crop to the head or brain and pad consistently,} so that black padding columns and frames no longer differ between classes, or skull-strip all inputs.
+  \item \textbf{Add realistic augmentation:} brightness, contrast, rotation, flipping, cropping and noise~\cite{shorten2019survey}, plus mean/standard-deviation normalization.
+  \item \textbf{Slim down the classifier:} replace the 21-million-weight dense layer with global average pooling to reduce sensitivity to exact pixel positions; add batch normalization, weight decay and a learning-rate schedule.
+  \item \textbf{Use explanation-based training signals:} attribution priors that penalize evidence outside the brain~\cite{erion2021expected}.
+  \item \textbf{Re-run the XAI study as an acceptance test:} the head-energy, border-energy and BraTS localization metrics should move onto the anatomy before the model is trusted.
+\end{itemize}
+
+\textbf{Third, strengthen the model and the explanations:} fine-tune a pretrained ResNet~\cite{he2016resnet} with transfer learning~\cite{pan2010survey}; train on multiple sequences (T1ce, T2, FLAIR) to address the BraTS domain shift; and add Grad-CAM++~\cite{chattopadhay2018gradcampp}, SmoothGrad~\cite{smilkov2017smoothgrad} and ROAR-style evaluation~\cite{hooker2019benchmark}.
+
+\textbf{Finally, make deployment safer:}
+\begin{itemize}
+  \item \textbf{Add a rejection path:} a confidence threshold, temperature scaling~\cite{guo2017calibration} and an out-of-distribution detector~\cite{hendrycks2017baseline}, so that blank frames, noise and photos are rejected.
+  \item \textbf{Use the explanation as a safety signal:} warn automatically when most of the Grad-CAM energy lies outside the head.
+  \item \textbf{Validate inputs upfront:} check file type, dimensions and modality before inference.
+\end{itemize}
+Before any claim of clinical usefulness, a prospective study with practicing radiologists, including their assessment of the explanations, would still be required.

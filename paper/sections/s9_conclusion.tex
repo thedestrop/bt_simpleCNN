@@ -1,0 +1,15 @@
+\section{Conclusion}
+
+In this project we designed, trained, deployed, stress-tested and finally explained a CNN-based classifier for four-class brain MRI scans. SimpleCNN, with 21,329,476 parameters, three convolutional blocks and a two-layer classifier, reached 96.93\% validation accuracy on a random 80/20 split and was packaged in a Flask web app with a drag-and-drop interface.
+
+The independent audit showed how much that score hid: 740 exact duplicates and 2,047 perceptually identical images (93.65--93.99\% after a duplicate-aware split), accuracy of 43.0\% and 39.8\% under dimming and cropping, confident labels for blank frames, noise and photos, and 0\% sensitivity on 40 external BraTS2020 gliomas.
+
+Following the XAI requirement, we integrated Grad-CAM, the technique suited to CNN image classification, together with Integrated Gradients, GradientSHAP and LIME, without rebuilding the project, and we evaluated the explanations instead of only displaying them. On a retrained model with a sealed test split (89.56\% accuracy, 76.3\% glioma recall), the explanations show how and why the model makes its predictions:
+\begin{itemize}
+  \item It uses genuine tumor and anatomical cues.
+  \item It also relies on padding, borders, slice geometry and brightness: only 63.2\% of the Grad-CAM evidence lies on the head, 22.2\% of slices peak outside it, and cropping these cues away drops accuracy to 35.5\%.
+  \item On BraTS, the ``no tumor'' decision comes from the background, while the network's own glioma features land on the expert-marked tumor at 6.3 times chance.
+\end{itemize}
+The method comparison showed that no single explanation is enough. Grad-CAM is class-discriminative and passes the sanity check but is coarse; the pixel-level methods are faithful but partly reflect the image rather than the model.
+
+The main takeaway is that thorough evaluation and explanation matter as much as network architecture. Duplicate-aware splitting, sealed test sets, augmentation, calibrated confidence, out-of-distribution rejection, external validation and quantitatively checked explanations should be standard parts of every medical imaging pipeline. Every prediction in our web app now comes with its Grad-CAM heatmap, and the explanations give a clear, evidence-based roadmap for a more dependable successor.

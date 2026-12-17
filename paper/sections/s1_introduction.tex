@@ -1,0 +1,35 @@
+\section{Introduction}
+
+Brain tumors are some of the toughest conditions doctors deal with in neurology and oncology. Whether a central nervous system tumor is malignant or benign, it still grows inside the rigid space of the skull. That expansion can press on healthy brain tissue, drive up intracranial pressure, and disrupt motor, sensory, cognitive or hormonal functions. While the World Health Organization groups these tumors by cell of origin, histology and molecular traits~\cite{louis2021who}, a doctor looking at a fresh scan starts with a much simpler question: is there a tumor here, and if so, what broad type is it? That initial call dictates everything that comes next: how fast to refer the patient, what extra scans to order, and whether to plan for surgery or medical treatment.
+
+Magnetic resonance imaging is our best non-invasive tool for answering that question. Unlike CT scans or X-rays, MRI avoids ionizing radiation while giving sharp soft-tissue contrast, and different sequences (T1-weighted, contrast-enhanced T1, T2-weighted and FLAIR) spotlight specific tissue properties. Reading these scans is not easy. A single exam can contain hundreds of slices, tumors vary widely in size, shape and location, and scans look different depending on the machine and protocol used. Because radiologists carry heavy workloads and two doctors may read the same scan differently, automated decision support has become a major research focus~\cite{litjens2017survey,ker2018deep}.
+
+\subsection{Background and Motivation}
+Over the last ten years deep learning has changed how we analyze images. Instead of hand-crafted descriptors, convolutional neural networks (CNNs) learn layered visual features straight from raw pixels~\cite{lecun2015deep,lecun1998gradient}. Since AlexNet's breakthrough on ImageNet~\cite{krizhevsky2012imagenet}, deeper architectures such as VGG~\cite{simonyan2015vgg} and ResNet~\cite{he2016resnet} have been applied throughout medicine~\cite{ker2018deep}, and public MRI collections let even student teams train a working brain tumor classifier on a laptop.
+
+That easy access creates its own trap. It is not hard to train a model that clears 95\% on a held-out split and call it a day. Medical datasets are often merged from several sources, contain many slices of the same patient, and include re-saved or re-cropped copies of the same scan; when duplicates land on both sides of a random split, the validation score measures memorization rather than generalization. Models that excel on their home dataset frequently fall apart on scans from another hospital~\cite{zech2018variable}.
+
+There is a second, deeper problem: a CNN with 21 million parameters is a \textbf{black box}. Even when it is right, it gives no reason, and a high score cannot reveal whether the network looks at the tumor or at a scanner border, a text label or the image background~\cite{geirhos2020shortcut,degrave2021shortcuts}. \textbf{Explainable Artificial Intelligence (XAI)} addresses this problem by producing human-readable explanations, such as heatmaps, of how and why a model makes a particular prediction~\cite{arrieta2020xai,tjoa2021survey}. In medicine, explanations make predictions verifiable by clinicians, expose shortcut learning, guide debugging, and support accountability~\cite{holzinger2017medical,goodman2017eu}. We started this project with a clear goal: build the classifier, test it honestly, and then use XAI to understand what it has actually learned.
+
+\subsection{Objectives}
+We set the following goals for this lab project; objectives 5--7 were added with the XAI update:
+\begin{enumerate}
+  \item \textbf{Build and train the model:} design a CNN in PyTorch to sort brain MRI slices into four groups (glioma, meningioma, pituitary tumor and no tumor).
+  \item \textbf{Make it reproducible:} document the data pipeline, model architecture, training setup and checkpoint strategy clearly enough for anyone to replicate the work.
+  \item \textbf{Keep it accessible:} wrap the trained model in a simple web interface so that a non-programmer can run scans easily.
+  \item \textbf{Audit the numbers:} stress-test the accuracy by hunting for dataset leakage, checking altered inputs, probing out-of-distribution images and running an external dataset.
+  \item \textbf{Explain the predictions (XAI):} integrate Grad-CAM, the technique suited to CNN image classification, together with Integrated Gradients, SHAP and LIME, to show which image regions drive each prediction, without rebuilding the project.
+  \item \textbf{Evaluate and interpret the explanations:} measure their faithfulness, localization against expert tumor masks, stability and model sensitivity, and use them to explain how input features influence the predictions and why the model fails.
+  \item \textbf{Fix what breaks:} turn what the audit and the explanations reveal into practical steps for a more reliable system, and serve an explanation with every prediction in the web app.
+\end{enumerate}
+
+\subsection{Scope and Key Contributions}
+We built this project as an educational exercise in neural networks, not as a clinical tool. Its contributions are:
+\begin{enumerate}
+  \item \textbf{A clear SimpleCNN implementation} with exact layer shapes and parameter counts.
+  \item \textbf{A drag-and-drop Flask app} that now returns a Grad-CAM heatmap and all class probabilities with every prediction.
+  \item \textbf{A dataset duplicate audit} using exact file hashing and perceptual dHash clustering~\cite{krawetz2013kind}, and a duplicate-aware retraining run.
+  \item \textbf{A real-world robustness study} with brightness changes, crops, negative-control inputs and the external BraTS2020 dataset~\cite{menze2015brats,bakas2017advancing}.
+  \item \textbf{An XAI module and study:} four explanation techniques applied to the trained network, evaluated quantitatively (deletion/insertion faithfulness, head-region energy, BraTS tumor-mask localization, perturbation stability and a sanity check), with all figures generated reproducibly by one script.
+\end{enumerate}
+Together, these pieces show why a high validation score is not enough, and how explanations reveal what that score hides.
