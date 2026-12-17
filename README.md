@@ -1,143 +1,121 @@
-# NeuroDetect AI — Brain Tumor MRI Classification
+# NeuroDetect AI: Brain Tumour Classification with Explainable AI
 
-A PyTorch CNN classifier and Flask web application for classifying brain MRI scans into four categories: **Glioma**, **Meningioma**, **Pituitary**, and **No Tumor**, now with **Explainable AI (XAI)**: every prediction is explained with **Grad-CAM**, and the model is audited with **Integrated Gradients**, **GradientSHAP** and **LIME**.
+NeuroDetect AI looks at a brain MRI scan and says which of four groups it most likely belongs to: **glioma**, **meningioma**, **pituitary tumour** or **no tumour**. It also shows **why** it made that decision, with a heatmap over the parts of the scan that most influenced the answer.
 
+This is a student project for the **Neural Networks and Deep Learning Laboratory** (B.Tech CSE AI & ML, 4th year, 2026). It is a learning and research exercise, **not a medical device**, and it must not be used to diagnose anyone.
 
----
-
-## Project Structure
-
-```text
-.
-├── app.py                        # Flask web server; /predict returns prediction + Grad-CAM heatmap
-├── model_def.py                  # Shared SimpleCNN definition and preprocessing
-├── train_model.py                # SimpleCNN training script (seeded 80/20 split, saves training_history.json)
-├── scripts/prepare_dataset.py    # Lays out the Kaggle Training/Testing splits
-├── xai/
-│   ├── core.py                   # Grad-CAM, Integrated Gradients, GradientSHAP, LIME + evaluation metrics
-│   └── run_xai.py                # Runs all XAI experiments -> xai_outputs/ and paper/figures, paper/generated
-├── xai_outputs/                  # XAI figures (PNG) and xai_results.json from the latest run
-├── notebooks/XAI_Brain_Tumor_MRI.ipynb  # Interactive XAI walkthrough
-├── paper/                        # LaTeX lab report (NN & DL Lab format): main.tex, sections/, main.pdf
-├── class_indices.json            # Class label index mapping
-├── accuracy.txt                  # Best validation accuracy recorded by train_model.py
-├── requirements.txt              # Python dependencies
-├── .gitignore                    # Excludes dataset, .pth weights, uploads, and local images
-├── templates/
-│   ├── index.html                # Landing page
-│   └── prediction.html           # Drag-and-drop MRI upload & prediction UI
-└── evaluation/
-    ├── REAL_WORLD_TEST_REPORT.md # Generalization & leakage audit report
-    ├── test_realworld.py         # Duplicate audit, negative controls, perturbation suite
-    ├── audit_thresholds.py       # Perceptual hash duplicate clustering analysis
-    ├── group_split_train.py      # Duplicate-aware (dHash) control retraining
-    ├── eval_groupsplit.py        # Confusion matrix on group-held-out validation split
-    ├── external_brats_test.py    # External BraTS2020 FLAIR slice evaluation
-    ├── brats_grayscale_recheck.py# Channel/grayscale ablation on BraTS2020 slices
-    ├── realworld_results.json    # Saved results from test_realworld.py
-    └── external_brats_results.json # Saved results from external_brats_test.py
-```
+> 📄 **Full report:** [paper/Brain_Tumor_XAI_NNDL_Lab_Report.pdf](paper/Brain_Tumor_XAI_NNDL_Lab_Report.pdf)
 
 ---
 
-## Model Overview
+## Why this project matters
 
-- **Architecture (`SimpleCNN`)**: 3 convolutional blocks (`Conv2d` 3→32→64→128 + `ReLU` + `MaxPool2d(2, 2)`), followed by `Dropout(0.5)` and a 2-layer MLP (`128 * 18 * 18` → `512` → `4`).
-- **Input Preprocessing**: Images are converted to RGB, resized to `150 × 150`, and converted to tensors (`[0, 1]`).
-- **Classes** (`class_indices.json`): `glioma` (0), `meningioma` (1), `notumor` (2), `pituitary` (3).
+Brain tumours are serious, and reading MRI scans takes time and expertise. Computer models can sort scans quickly, but a model that only gives an answer, with no reason attached, is hard to trust. It may be right for the wrong reasons, for example by noticing the scanner or the border of the image rather than the tumour.
+
+So the project has two goals:
+
+1. **Classify** brain MRI scans into the four groups.
+2. **Explain** each decision and check whether the model is looking at the right things. This is called **Explainable AI (XAI)**.
 
 ---
 
-## Setup & Usage
+## What it does
 
-### 1. Install Dependencies
+- **Web app:** upload an MRI image and get the predicted group, how confident the model is about each group, and a colour heatmap showing where it "looked".
+- **Explanations:** four widely used XAI methods (Grad-CAM, Integrated Gradients, SHAP and LIME) are compared on the same scans.
+- **Honest testing:** the model is checked on scans it never saw during training, on scans from a different hospital dataset (BraTS 2020), and on edited scans (flipped, darkened, brightened, cropped) to see how robust it is.
+
+---
+
+## Key findings in plain words
+
+| What we checked | What we found |
+|---|---|
+| Accuracy on unseen test scans | **89.6%** correct (1,600 scans, 400 per group). Pituitary tumours were easiest; gliomas were hardest. |
+| Most common mistake | Some gliomas were called "no tumour", sometimes with very high confidence. |
+| Where the model looks | Only part of the evidence sits on the brain itself. About a third of it sits on the image border or the dark background, which points to **shortcut learning**. |
+| Scans from another hospital (BraTS 2020) | All 40 glioma scans were called "no tumour". The heatmaps show the model was not looking at the tumour. |
+| Edited scans | Darkening or cropping a scan changes many answers, so the model is **fragile** to simple changes. |
+| Are the explanations trustworthy? | Grad-CAM passed the standard sanity check: its heatmaps fall apart when the model's knowledge is scrambled, as they should. |
+
+**Bottom line:** a high accuracy score is not enough. The explanations showed that the model sometimes relies on the wrong parts of the image, which is exactly the kind of problem XAI is meant to reveal before a model is trusted.
+
+---
+
+## Example explanation
+
+![Grad-CAM gallery](xai_outputs/figures/xai_gallery_correct.png)
+
+*Each row is one test scan. The coloured areas show what each explanation method says pushed the model towards its answer.*
+
+---
+
+## What is in this repository
+
+| Folder or file | What it contains |
+|---|---|
+| `paper/` | The final lab report (PDF) and its LaTeX source |
+| `notebooks/` | A step-by-step notebook that walks through the explanations |
+| `xai_outputs/` | All result figures and numbers from the XAI study |
+| `xai/` | The explanation and evaluation code |
+| `evaluation/` | An earlier audit of the original model (duplicates, robustness, external data) |
+| `app.py`, `templates/` | The NeuroDetect AI web app |
+| `train_model.py`, `model_def.py` | The model and its training script |
+
+---
+
+## Trying it yourself
+
+You need Python 3.10 or newer.
 
 ```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# Linux/macOS:
-# source .venv/bin/activate
-
 pip install -r requirements.txt
-```
 
-### 2. Prepare the Dataset
-
-The MRI dataset and trained weights (`brain_tumor_model.pth`, ~81 MB) are excluded from Git due to repository size limits.
-Download the 4-class Brain Tumor MRI dataset (Nickparvar; figshare + SARTAJ + Br35H; the Hugging Face mirror is the balanced 7,200-image release, 1,800 per class) and lay it out:
-
-```bash
+# 1. Download and arrange the public dataset (about 7,200 MRI images)
 hf download BJyotibrat/Masoud-Nickparvar-Brain-Tumor-MRI-Dataset --repo-type dataset --local-dir data_raw/masoud
 python scripts/prepare_dataset.py
-```
 
-This creates `brain-tumor-mri-dataset/<class>/` (official Training split, used for the 80/20 train/validation split)
-and `brain-tumor-mri-dataset-test/<class>/` (official Testing split, **sealed**: used only for test metrics and XAI).
-
-### 3. Train the Model
-
-```bash
+# 2. Train the model (creates brain_tumor_model.pth)
 python train_model.py
-```
 
-This trains `SimpleCNN` for 16 epochs using a seeded 80/20 split and saves:
-- `brain_tumor_model.pth`
-- `class_indices.json`
-- `accuracy.txt` (best validation accuracy)
-- `training_history.json`
-
-### 4. Run the Web Application
-
-```bash
+# 3. Start the web app, then open http://127.0.0.1:5000
 python app.py
+
+# Optional: rerun the full explainability study
+python -m xai.run_xai
 ```
 
-Open `http://127.0.0.1:5000` in your browser to access the web interface (`/` and `/prediction`).
-The prediction page shows the predicted class, the probability of every class and a **Grad-CAM heatmap** of the regions that drove the decision.
+The dataset and trained model file are not stored in this repository because of their size.
 
 ---
 
-## Explainable AI (XAI)
+## Data
 
-| Technique | Role |
-|---|---|
-| **Grad-CAM** (primary) | Class-discriminative heatmap from the last convolutional layer; served with every prediction |
-| **Integrated Gradients** | Pixel attributions along the path from a black baseline (completeness axiom) |
-| **GradientSHAP** | Expected-gradients approximation of SHAP values against real training scans |
-| **LIME** | Model-agnostic superpixel surrogate explanation |
-
-Run the full study (about 15-30 min on CPU):
-
-```bash
-python -m xai.run_xai            # add --quick for a fast smoke test
-```
-
-It evaluates the model on the sealed test split and measures the explanations:
-- deletion/insertion **faithfulness** against a random baseline
-- **head-region energy**, to check whether the evidence lies on the anatomy or the background
-- **localisation** against expert tumour masks on external BraTS 2020 slices
-- **stability** under flip, brightness, contrast and crop perturbations
-- the **parameter-randomisation sanity check**
-
-Figures go to `xai_outputs/figures/` and numbers to `xai_outputs/xai_results.json`. The LaTeX tables and figures for the report go to `paper/generated/` and `paper/figures/`.
-The notebook `notebooks/XAI_Brain_Tumor_MRI.ipynb` walks through the methods interactively.
-
-### Build the report
-
-```bash
-cd paper && latexmk -pdf main.tex
-```
+The model uses the public **Brain Tumor MRI Dataset** by Masoud Nickparvar (built from the Figshare, SARTAJ and Br35H collections): 7,200 images, 1,800 per group. The official test split was kept sealed and used only for final results. External checks used slices from the **BraTS 2020** challenge, which come with expert-drawn tumour outlines.
 
 ---
 
-## Earlier Evaluation & Generalization Findings
+## Limitations
 
-An earlier audit of the original model (trained on a 7,153-image copy of the dataset) in [`evaluation/REAL_WORLD_TEST_REPORT.md`](evaluation/REAL_WORLD_TEST_REPORT.md) tested whether the headline `96.93%` validation accuracy reflects real-world performance:
+- Trained on one public dataset; it does not generalise to scans from other hospitals.
+- Works on single 2D images, not full 3D scans.
+- Has no way to reject images that are not brain MRIs.
+- Not clinically validated. **Do not use it for medical decisions.**
 
-- **Dataset leakage**: 740 exact duplicate files and 2,047 perceptually identical images (dHash distance 0) exist in `brain-tumor-mri-dataset/`. Under duplicate-aware group splitting (`evaluation/group_split_train.py`), validation accuracy drops to ~93.65%–93.99% (still an upper bound due to multiple slices per patient).
-- **Perturbation sensitivity**: Without data augmentation, darkening (`0.5×`) or center cropping (`65%`) drops accuracy on a 400-image sample to `43.0%` and `39.8%` respectively.
-- **Out-of-distribution inputs**: Blank images, noise, and ordinary photos receive high-confidence (`94%–100%`) predictions because `app.py` applies softmax argmax with no OOD rejection.
-- **External hospital data (BraTS2020)**: On 40 external FLAIR glioma slices (`evaluation/external_brats_test.py`), sensitivity was `0%` (`40/40` predicted as `No Tumor` at `99.0%` mean confidence).
+---
 
-See [`evaluation/REAL_WORLD_TEST_REPORT.md`](evaluation/REAL_WORLD_TEST_REPORT.md) for full details and reproduction commands.
+## Team
+
+Department of Computer Science & Engineering, JIS University
+
+- Ayushman Bhattacharya
+- Debjit Das
+- Ayush Mishra
+- Asim Bhunia
+- Abhigayan Mukherjee
+
+---
+
+## How to cite
+
+If you use this work, please cite it with the details in [CITATION.cff](CITATION.cff). GitHub shows a **"Cite this repository"** button on the right-hand side of the repository page.

@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it using the metadata below."
+title: "NeuroDetect AI: Brain Tumor Classification Using Deep Learning and Explainable AI"
+type: software
+authors:
+  - given-names: Ayushman
+    family-names: Bhattacharya
+    email: ayushman.elixpo@gmail.com
+    affiliation: "JIS University, Kolkata"
+  - given-names: Debjit
+    family-names: Das
+    affiliation: "JIS University, Kolkata"
+  - given-names: Ayush
+    family-names: Mishra
+    affiliation: "JIS University, Kolkata"
+  - given-names: Asim
+    family-names: Bhunia
+    affiliation: "JIS University, Kolkata"
+  - given-names: Abhigayan
+    family-names: Mukherjee
+    affiliation: "JIS University, Kolkata"
+repository-code: "https://github.com/thedestrop/Brain-_Tumor_Project"
+abstract: >-
+  A convolutional neural network that classifies brain MRI scans as glioma,
+  meningioma, pituitary tumour or no tumour, with an explainable-AI study
+  (Grad-CAM, Integrated Gradients, GradientSHAP and LIME) that tests whether
+  the model's decisions rest on the right image regions. Includes a Flask web
+  app that shows a Grad-CAM heatmap with every prediction, and a lab report.
+keywords:
+  - brain tumor
+  - MRI
+  - deep learning
+  - convolutional neural network
+  - explainable AI
+  - Grad-CAM
+  - SHAP
+  - LIME
+  - integrated gradients
+  - medical imaging
+version: "2.0.0"
+date-released: "2026-12-17"
