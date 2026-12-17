@@ -97,6 +97,8 @@ def main():
     ap.add_argument("--n-pert", type=int, default=200, help="images for perturbation study (E5)")
     ap.add_argument("--n-sanity", type=int, default=40, help="images for randomisation check (E6)")
     ap.add_argument("--skip-brats", action="store_true")
+    ap.add_argument("--brats-only", action="store_true",
+                    help="re-run only E4 (BraTS) and update it in an existing xai_results.json")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--cpu", action="store_true", help="force CPU even if a GPU is available")
     a = ap.parse_args()
@@ -113,6 +115,14 @@ def main():
     for p in model.parameters():
         p.requires_grad_(True)
     R = {"config": vars(a)}
+    if a.brats_only:
+        res_path = OUT / "xai_results.json"
+        R = json.loads(res_path.read_text()) if res_path.exists() else R
+        print("[E4] BraTS2020 external slices with expert masks")
+        R["E4"] = brats_experiment(model, a)
+        res_path.write_text(json.dumps(R, indent=2))
+        print("Updated E4 in xai_outputs/xai_results.json")
+        return
 
     test_ds = datasets.ImageFolder(ROOT / "brain-tumor-mri-dataset-test", transform=TRANSFORM)
     assert test_ds.classes == CLASSES, test_ds.classes
@@ -546,7 +556,7 @@ def brats_experiment(model, a, n_tumour=40):
     print(f"  predictions {res['predictions']}; Grad-CAM(glioma) energy-in-mask {res['Grad-CAM (glioma class)']['energy_in_mask']}")
 
     show = np.argsort(-masks.reshape(len(X), -1).mean(1))[:4]
-    fig, axs = plt.subplots(len(show), 4, figsize=(6.0, 1.55 * len(show) + 0.3))
+    fig, axs = plt.subplots(len(show), 4, figsize=(6.4, 1.6 * len(show) + 0.5))
     for row, k in enumerate(show):
         axs[row, 0].imshow(X[k].mean(0), cmap="gray")
         axs[row, 0].contour(masks[k], levels=[0.5], colors="lime", linewidths=0.8)
@@ -557,8 +567,8 @@ def brats_experiment(model, a, n_tumour=40):
         axs[row, 3].imshow(overlay(X[k], positive_norm(gaussian_filter(np.clip(ig_gl[k], 0, None), 1.5))))
         axs[row, 3].contour(masks[k], levels=[0.5], colors="white", linewidths=0.6)
         axs[row, 0].set_ylabel(f"pred: {NICE[CLASSES[pred[k]]]}\n({p[k].max()*100:.1f}%)", fontsize=7)
-    for j, t in enumerate(["FLAIR + expert mask", "Grad-CAM (predicted)", "Grad-CAM (glioma)", "IG (glioma)"]):
-        axs[0, j].set_title(t)
+    for j, t in enumerate(["FLAIR + mask", "Grad-CAM\n(predicted class)", "Grad-CAM\n(glioma class)", "IG\n(glioma class)"]):
+        axs[0, j].set_title(t, fontsize=8)
     for x_ in axs.ravel():
         x_.set_xticks([]), x_.set_yticks([])
     savefig(fig, "brats_localisation")
