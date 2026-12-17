@@ -1,0 +1,312 @@
+{
+  "config": {
+    "quick": false,
+    "n_faith": 200,
+    "n_lime": 40,
+    "lime_samples": 1000,
+    "ig_steps": 50,
+    "n_pert": 200,
+    "n_sanity": 40,
+    "skip_brats": false,
+    "seed": 0,
+    "cpu": false
+  },
+  "dataset": {
+    "train": {
+      "glioma": 1115,
+      "meningioma": 1123,
+      "notumor": 1111,
+      "pituitary": 1131
+    },
+    "val": {
+      "glioma": 285,
+      "meningioma": 277,
+      "notumor": 289,
+      "pituitary": 269
+    },
+    "test": {
+      "glioma": 400,
+      "meningioma": 400,
+      "notumor": 400,
+      "pituitary": 400
+    }
+  },
+  "E0": {
+    "n_test": 1600,
+    "accuracy": 0.8956,
+    "macro_f1": 0.8948,
+    "per_class": {
+      "glioma": {
+        "precision": 0.9472,
+        "recall": 0.7625,
+        "f1-score": 0.8449,
+        "support": 400.0
+      },
+      "meningioma": {
+        "precision": 0.9003,
+        "recall": 0.8575,
+        "f1-score": 0.8784,
+        "support": 400.0
+      },
+      "notumor": {
+        "precision": 0.7932,
+        "recall": 0.9975,
+        "f1-score": 0.8837,
+        "support": 400.0
+      },
+      "pituitary": {
+        "precision": 0.9797,
+        "recall": 0.965,
+        "f1-score": 0.9723,
+        "support": 400.0
+      }
+    },
+    "confusion": [
+      [
+        305,
+        28,
+        64,
+        3
+      ],
+      [
+        12,
+        343,
+        40,
+        5
+      ],
+      [
+        1,
+        0,
+        399,
+        0
+      ],
+      [
+        4,
+        10,
+        0,
+        386
+      ]
+    ],
+    "mean_conf_correct": 0.9825,
+    "mean_conf_wrong": 0.8988,
+    "n_wrong": 167,
+    "best_val_acc": 0.9527,
+    "best_val_epoch": 16
+  },
+  "E2": {
+    "overall": {
+      "head_energy": 0.632,
+      "head_area": 0.572,
+      "border_energy": 0.316,
+      "border_area": 0.36,
+      "frac_imgs_peak_outside_head": 0.222
+    },
+    "glioma": {
+      "n": 400,
+      "head_energy": 0.511,
+      "head_area": 0.522,
+      "border_energy": 0.419,
+      "peak_outside_head": 0.245
+    },
+    "meningioma": {
+      "n": 400,
+      "head_energy": 0.604,
+      "head_area": 0.546,
+      "border_energy": 0.304,
+      "peak_outside_head": 0.312
+    },
+    "notumor": {
+      "n": 400,
+      "head_energy": 0.57,
+      "head_area": 0.561,
+      "border_energy": 0.354,
+      "peak_outside_head": 0.312
+    },
+    "pituitary": {
+      "n": 400,
+      "head_energy": 0.842,
+      "head_area": 0.66,
+      "border_energy": 0.186,
+      "peak_outside_head": 0.018
+    },
+    "correct": {
+      "n": 1433,
+      "head_energy": 0.632,
+      "border_energy": 0.31,
+      "peak_outside_head": 0.215
+    },
+    "misclassified": {
+      "n": 167,
+      "head_energy": 0.627,
+      "border_energy": 0.368,
+      "peak_outside_head": 0.281
+    }
+  },
+  "E1": {
+    "correct_examples": [
+      "Te-gl_337.jpg",
+      "Te-me_42.jpg",
+      "Te-no_346.jpg",
+      "Te-pi_355.jpg"
+    ],
+    "misclassified_examples": [
+      {
+        "file": "Te-gl_170.jpg",
+        "true": "glioma",
+        "pred": "notumor",
+        "conf": 1.0
+      },
+      {
+        "file": "Te-gl_178.jpg",
+        "true": "glioma",
+        "pred": "notumor",
+        "conf": 1.0
+      },
+      {
+        "file": "Te-gl_151.jpg",
+        "true": "glioma",
+        "pred": "notumor",
+        "conf": 1.0
+      },
+      {
+        "file": "Te-gl_229.jpg",
+        "true": "glioma",
+        "pred": "notumor",
+        "conf": 1.0
+      }
+    ]
+  },
+  "E3": {
+    "Grad-CAM": {
+      "n": 200,
+      "deletion_auc": 0.636,
+      "deletion_sd": 0.28,
+      "insertion_auc": 0.874,
+      "insertion_sd": 0.212,
+      "ins_minus_del": 0.237,
+      "wilcoxon_p_del_vs_random": 1.5814689115714235e-11,
+      "wilcoxon_p_ins_vs_random": 0.07849039082759203
+    },
+    "Integrated Gradients": {
+      "n": 200,
+      "deletion_auc": 0.187,
+      "deletion_sd": 0.289,
+      "insertion_auc": 0.967,
+      "insertion_sd": 0.089,
+      "ins_minus_del": 0.779,
+      "wilcoxon_p_del_vs_random": 2.1555937824368484e-34,
+      "wilcoxon_p_ins_vs_random": 2.3652103954475254e-29
+    },
+    "GradientSHAP": {
+      "n": 200,
+      "deletion_auc": 0.25,
+      "deletion_sd": 0.344,
+      "insertion_auc": 0.992,
+      "insertion_sd": 0.011,
+      "ins_minus_del": 0.742,
+      "wilcoxon_p_del_vs_random": 2.910468262101238e-32,
+      "wilcoxon_p_ins_vs_random": 6.499036665741294e-34
+    },
+    "LIME": {
+      "n": 40,
+      "deletion_auc": 0.174,
+      "deletion_sd": 0.143,
+      "insertion_auc": 0.974,
+      "insertion_sd": 0.041,
+      "ins_minus_del": 0.8
+    },
+    "Random": {
+      "n": 200,
+      "deletion_auc": 0.443,
+      "deletion_sd": 0.399,
+      "insertion_auc": 0.889,
+      "insertion_sd": 0.2,
+      "ins_minus_del": 0.446
+    },
+    "Random (LIME subset)": {
+      "n": 40,
+      "deletion_auc": 0.464,
+      "deletion_sd": 0.411,
+      "insertion_auc": 0.913,
+      "insertion_sd": 0.181,
+      "ins_minus_del": 0.449
+    }
+  },
+  "E4": {
+    "n": 40,
+    "predictions": {
+      "notumor": 40
+    },
+    "mean_conf": 0.998,
+    "mean_p_glioma": 0.0,
+    "mask_area": 0.046,
+    "Grad-CAM (predicted class)": {
+      "energy_in_mask": 0.019,
+      "pointing_game": 0.15
+    },
+    "Grad-CAM (glioma class)": {
+      "energy_in_mask": 0.288,
+      "pointing_game": 0.45
+    },
+    "Integrated Gradients (glioma)": {
+      "energy_in_mask": 0.071,
+      "pointing_game": 0.125
+    }
+  },
+  "E5": {
+    "Clean": {
+      "accuracy": 0.915
+    },
+    "Horizontal flip": {
+      "accuracy": 0.86,
+      "prediction_changed": 0.085,
+      "cam_corr_mean": 0.536,
+      "head_energy": 0.636
+    },
+    "Darker (0.5x)": {
+      "accuracy": 0.62,
+      "prediction_changed": 0.345,
+      "cam_corr_mean": 0.159,
+      "head_energy": 0.425
+    },
+    "Brighter + contrast": {
+      "accuracy": 0.75,
+      "prediction_changed": 0.215,
+      "cam_corr_mean": 0.456,
+      "head_energy": 0.547
+    },
+    "Centre crop 65%": {
+      "accuracy": 0.355,
+      "prediction_changed": 0.63,
+      "cam_corr_mean": 0.208,
+      "head_energy": 0.883
+    }
+  },
+  "E6": {
+    "steps": [
+      "trained",
+      "+fc2",
+      "+fc1",
+      "+conv3",
+      "+conv2",
+      "+conv1"
+    ],
+    "gradcam_spearman": [
+      1.0,
+      0.039,
+      -0.105,
+      0.006,
+      -0.028,
+      -0.009
+    ],
+    "ig_spearman": [
+      1.0,
+      0.785,
+      0.746,
+      0.712,
+      0.706,
+      0.713
+    ]
+  },
+  "runtime_sec": 827.1
+}

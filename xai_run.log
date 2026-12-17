@@ -1,0 +1,41 @@
+Using device: cpu
+[D] dataset summary
+  saved table  paper/generated/tab_dataset.tex
+  saved figure dataset_samples
+[E0] test-set evaluation
+  accuracy 89.56%  macro-F1 0.8948
+  saved table  paper/generated/tab_classification.tex
+  saved figure confusion_matrix
+  saved figure training_curves
+[E2] Grad-CAM over the whole test set
+  saved table  paper/generated/tab_head_energy.tex
+  saved figure class_mean_gradcam
+[E1] qualitative explanation galleries
+  saved figure xai_gallery_correct
+  saved figure xai_gallery_misclassified
+[E3] deletion / insertion on 200 images (LIME on 40)
+    20/200  (107s)
+    40/200  (147s)
+    60/200  (194s)
+    80/200  (231s)
+    100/200  (278s)
+    120/200  (328s)
+    140/200  (372s)
+    160/200  (416s)
+    180/200  (450s)
+    200/200  (497s)
+  saved table  paper/generated/tab_faithfulness.tex
+  saved figure deletion_insertion
+[E4] BraTS2020 external slices with expert masks
+  saved table  paper/generated/tab_brats.tex
+  predictions {'notumor': 40}; Grad-CAM(glioma) energy-in-mask 0.288
+  saved figure brats_localisation
+[E5] explanation stability under perturbations (200 images)
+  saved table  paper/generated/tab_perturbation.tex
+  saved figure perturbation_gradcam
+[E6] cascading parameter randomisation (40 images)
+  saved table  paper/generated/tab_sanity.tex
+  saved figure sanity_randomisation
+  saved figure sanity_example
+
+Done in 827.1s -> xai_outputs/xai_results.json
