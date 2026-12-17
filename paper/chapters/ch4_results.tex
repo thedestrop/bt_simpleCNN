@@ -1,0 +1,170 @@
+\chapter{Result Analysis}\label{ch:results}
+All numbers, figures and tables in this chapter are produced by \texttt{python -m xai.run\_xai} from the trained model (\texttt{xai\_outputs/xai\_results.json}); none are hand-edited.
+
+\section{Dataset Samples}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{dataset_samples}
+\caption{Example slices of each class from the sealed test split. Slices differ in orientation (axial, coronal, sagittal), field of view and intensity scaling.}
+\label{fig:samples}
+\end{figure}
+
+\section{Classification Performance}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{training_curves}
+\caption{Training and validation loss and accuracy of SimpleCNN over 16 epochs.}
+\label{fig:curves}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Per-class precision, recall and F1-score on the sealed test split.}\label{tab:cls}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} & \textbf{Support} \\
+\midrule
+\tabinput{generated/tab_classification.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{confusion_matrix}
+\caption{Confusion matrix on the sealed test split.}
+\label{fig:cm}
+\end{figure}
+
+\pending{Discussion of classification results.}
+
+\section{Qualitative Explanations}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{xai_gallery_correct}
+\caption{Explanations of correctly classified test slices (one per class) by the four XAI techniques. Warm colours mark the regions that contribute most to the predicted class. Integrated Gradients and GradientSHAP maps are lightly smoothed for display.}
+\label{fig:gallery-correct}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{xai_gallery_misclassified}
+\caption{Explanations of the four most confident misclassifications in the test split.}
+\label{fig:gallery-wrong}
+\end{figure}
+
+\pending{Interpretation of the qualitative explanations.}
+
+\section{Global Behaviour: Class-Mean Grad-CAM and Head-Region Energy}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{class_mean_gradcam}
+\caption{Mean image (top) and mean Grad-CAM map (bottom) over all correctly classified test slices of each class.}
+\label{fig:classmean}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Where Grad-CAM places its evidence, over the whole test split. Head area: mean fraction of the image covered by the head mask (the energy a spatially uninformative map would place on the head). Head energy: fraction of Grad-CAM energy inside the head. Border energy: fraction in the outer 15-pixel frame (area 36\%). Peak outside: images whose Grad-CAM maximum lies outside the head.}\label{tab:head}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Group} & \textbf{$n$} & \textbf{Head area (\%)} & \textbf{Head energy (\%)} & \textbf{Border energy (\%)} & \textbf{Peak outside (\%)} \\
+\midrule
+\tabinput{generated/tab_head_energy.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\pending{Interpretation of the global behaviour.}
+
+\section{Faithfulness of the Explanations}
+\begin{table}[H]
+\centering\small
+\caption{Deletion and insertion AUC (mean $\pm$ s.d.) on stratified test slices. Lower deletion and higher insertion AUC indicate a more faithful explanation.}\label{tab:faith}
+\begin{tabular}{@{}lrccc@{}}
+\toprule
+\textbf{Method} & \textbf{$n$} & \textbf{Deletion AUC $\downarrow$} & \textbf{Insertion AUC $\uparrow$} & \textbf{Ins.\ $-$ Del.\ $\uparrow$} \\
+\midrule
+\tabinput{generated/tab_faithfulness.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deletion_insertion}
+\caption{Mean deletion (left) and insertion (right) curves: the probability of the predicted class as the most important pixels are removed or restored.}
+\label{fig:delins}
+\end{figure}
+
+\pending{Interpretation of the faithfulness results.}
+
+\section{External Validation: Localisation on BraTS 2020}
+\begin{table}[H]
+\centering\small
+\caption{Localisation of explanations against expert tumour masks on external BraTS 2020 FLAIR slices.}\label{tab:brats}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Map} & \textbf{Energy in tumour (\%)} & \textbf{Pointing game (\%)} \\
+\midrule
+\tabinput{generated/tab_brats.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{brats_localisation}
+\caption{External BraTS 2020 glioma slices with the expert tumour outline, Grad-CAM for the predicted class, Grad-CAM for the glioma class, and Integrated Gradients for the glioma class.}
+\label{fig:brats}
+\end{figure}
+
+\pending{Interpretation of the BraTS results.}
+
+\section{Stability Under Image Perturbations}
+\begin{table}[H]
+\centering\small
+\caption{Accuracy and Grad-CAM stability under perturbations. Changed: fraction of predictions that differ from the clean prediction. Map corr.: Pearson correlation between the aligned perturbed and clean Grad-CAM maps.}\label{tab:pert}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Perturbation} & \textbf{Accuracy (\%)} & \textbf{Changed (\%)} & \textbf{Map corr.} & \textbf{Head energy (\%)} \\
+\midrule
+\tabinput{generated/tab_perturbation.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{perturbation_gradcam}
+\caption{Grad-CAM under perturbations for a glioma and a pituitary test slice. Red labels mark wrong predictions.}
+\label{fig:pert}
+\end{figure}
+
+\pending{Interpretation of the perturbation results.}
+
+\section{Sanity Check: Model-Parameter Randomisation}
+\begin{table}[H]
+\centering\small
+\caption{Mean Spearman rank correlation between explanations of the trained model and of the model with cumulatively randomised layers.}\label{tab:sanity}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Randomised up to} & \textbf{Grad-CAM} & \textbf{Integrated Gradients} \\
+\midrule
+\tabinput{generated/tab_sanity.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{sanity_randomisation}\\[4pt]
+\includegraphics[width=\textwidth]{sanity_example}
+\caption{Cascading randomisation. Top: rank correlation with the trained-model explanation. Bottom: Grad-CAM of one slice as layers are randomised from the output to the input.}
+\label{fig:sanity}
+\end{figure}
+
+\pending{Interpretation of the sanity check.}
+
+\section{Discussion}
+\pending{Overall discussion: which features influence the predictions.}
